@@ -3,8 +3,10 @@
 #define GNARL_WORKSPACE_H_
 
 #include <string>
-#include "file_manager.h"
-#include "import_manager.h"
+#include <unordered_map>
+#include "path_io.h"
+#include "position.h"
+#include "error.h"
 
 namespace gnarl {
 
@@ -27,8 +29,12 @@ public:
 
     Scope* globals() const { return m_globals; }
     const Path& source_dir() const { return m_source_dir; }
-    FileManager* file_manager() { return &m_file_manager; }
-    ImportManager* import_manager() { return &m_import_manager; }
+
+    const Scope* import_from(PathView path,
+                             const Scope* scope,
+                             const Span& value_span,
+                             const Span& call_span,
+                             Error* error);
 
 private:
     Path m_source_dir;
@@ -36,9 +42,8 @@ private:
     // contians all global variables
     Scope* m_globals;
 
-    FileManager m_file_manager;
-    ImportManager m_import_manager;
-    // TargetManager m_target_manager;
+    using ImportCache = std::unordered_map<PathView, const Scope*>;
+    ImportCache m_import_cache;
 };
 
 }

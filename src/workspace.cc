@@ -1,7 +1,10 @@
 
+#include <iostream>
 #include "scope.h"
 #include "value.h"
 #include "workspace.h"
+#include "lexer.h"
+#include "parser.h"
 
 namespace gnarl {
 
@@ -11,8 +14,7 @@ void setup_gnarl_globals(Scope* globals) {
 }
 
 Workspace::Workspace(Workspace::Options options)
-    : m_source_dir(options.source_dir),
-    m_import_manager(&m_file_manager) {
+    : m_source_dir(options.source_dir) {
     m_globals = new Scope();
     setup_gnarl_globals(m_globals);
 }
@@ -31,6 +33,44 @@ Workspace::Context::Context(Workspace* workspace) {
 Workspace::Context::~Context() {
     DCHECK(current_workspace);
     current_workspace = nullptr;
+}
+
+const Scope* Workspace::import_from(PathView path,
+                                    const Scope* scope,
+                                    const Span& value_span,
+                                    const Span& call_span,
+                                    Error* error) {
+    const InputFile* input_file = scope->file();
+    PathView current_dir = input_file->path().parent();
+    Path file_path = resolve_unique(path, current_dir);
+
+    ImportCache::const_iterator entry = m_import_cache.find(file_path);
+    if (entry != m_import_cache.end())
+        return entry->second;
+
+    std::cout << file_path.string() << "\n";
+
+    const InputFile* import_file = InputFile::load(file_path, error);
+    if (error->has_error())
+        return nullptr;
+
+    std::vector<Token> token_buffer = Lexer::lex_to_buffer(import_file, error);
+    if (error->has_error())
+        return nullptr;
+
+    BaseNode* expr = Parser::parse(token_buffer, error).release();
+    if (error->has_error())
+        return nullptr;
+
+    std::unique_ptr<Scope> owned_scope = std::make_unique<Scope>(Workspace::current()->globals(), import_file);
+    expr->evaluate(owned_scope.get(), error);
+    if (error->has_error()) return nullptr;
+
+    const Scope* leaked_scope = owned_scope.release();
+
+    m_import_cache.insert(std::pair(PathView(import_file->path()), scope));
+
+    return leaked_scope;
 }
 
 }

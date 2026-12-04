@@ -5,7 +5,6 @@
 #include "lexer.h"
 #include "parser.h"
 #include "scope.h"
-#include "file_scope.h"
 #include "path_io.h"
 #include <memory>
 
@@ -18,7 +17,7 @@ std::unique_ptr<Scope> do_run_file(Workspace* workspace, const InputFile* file, 
     std::unique_ptr<BaseNode> expr = Parser::parse(token_buffer, error);
     if (error->has_error()) return std::unique_ptr<Scope>();
 
-    std::unique_ptr<Scope> scope = std::make_unique<FileScope>(workspace, file);
+    std::unique_ptr<Scope> scope = std::make_unique<Scope>(workspace->globals(), file);
     expr->evaluate(scope.get(), error);
 
     return scope;
@@ -30,7 +29,7 @@ void run_gnarl(Workspace* workspace, ExitCode* exit_code) {
     PathView make_globals = "//make_globals.gn";
     Path normalized = normalize(make_globals);
     if (pathexists(normalized)) {
-        const InputFile* mg = workspace->file_manager()->load_file(make_globals, &error);
+        const InputFile* mg = InputFile::load(make_globals, &error);
         if (mg) {
             std::unique_ptr<Scope> scope = do_run_file(workspace, mg, &error);
             Scope* globals = workspace->globals();
@@ -40,7 +39,7 @@ void run_gnarl(Workspace* workspace, ExitCode* exit_code) {
         }
     }
 
-    const InputFile* entry = workspace->file_manager()->load_file("//BUILD.gn", &error);
+    const InputFile* entry = InputFile::load("//BUILD.gn", &error);
     if (entry) {
         do_run_file(workspace, entry, &error);
     }

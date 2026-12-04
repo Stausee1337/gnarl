@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 #include "path_io.h"
+#include "error.h"
 
 namespace gnarl {
 
@@ -16,6 +17,8 @@ public:
 
     InputFile(InputFile&&) = default;
     InputFile& operator=(InputFile&&) = default;
+
+    static const InputFile* load(PathView path, Error* error);
 
     bool is_empty() const {
         return m_source.empty();
@@ -38,6 +41,9 @@ private:
     std::string m_source;
     std::vector<size_t> m_lines; 
 };
+
+std::string read_entire_file(const char* filename, Error* error);
+void write_file(const char* filename, std::string_view data, Error* error);
 
 }
 

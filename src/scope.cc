@@ -7,6 +7,11 @@
 
 namespace gnarl {
 
+Scope::Scope(const Scope* globals, const InputFile* file)
+    : m_file(file),
+    m_const_parent(globals)
+{ }
+
 Scope::Scope(Scope* parent) : m_mutable_parent(parent)
 {
     if (parent->m_file)
@@ -68,10 +73,8 @@ const Scope* Scope::parent() const {
 }
 
 void Scope::detatch_from_parent() {
-    DCHECK((void*)m_file != this);
     m_mutable_parent = nullptr;
     m_const_parent = nullptr;
-    m_file = nullptr;
 }
 
 Scope::ValueMap Scope::get_values() const {

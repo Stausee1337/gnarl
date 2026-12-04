@@ -6,15 +6,15 @@
 #include <map>
 #include <unordered_map>
 
+#include "input_file.h"
 #include "value.h"
 
 namespace gnarl {
 
 class Workspace;
-class FileScope;
 class Template;
 
-class Scope {
+class Scope final {
 public:
     using ValueMap = std::map<std::string_view, Value>;
 
@@ -28,6 +28,8 @@ public:
         std::vector<std::string> exclude_list{};
     };
 
+    Scope(const Scope* globals, const InputFile* file);
+
     Scope(Scope* parent);
     Scope(const Scope* parent);
 
@@ -35,7 +37,6 @@ public:
     Scope& operator=(const Scope&) = default;
 
     const Scope* parent() const;
-    const FileScope* file() const { return m_file; }
     // NOTE: detatch_from_parent must not be used with `FileScope`s
     void detatch_from_parent();
 
@@ -74,8 +75,7 @@ public:
 
     bool query_attribute(const AttributeKey<>* key) const;
 
-protected:
-    const FileScope* m_file = nullptr;
+    const InputFile* file() const { return m_file; }
 
 private:
     void delete_attribute(uintptr_t key);
@@ -90,6 +90,8 @@ private:
         bool used;
     };
     using ValueInfoMap = std::map<std::string_view, ValueInfo>;
+
+    const InputFile* m_file = nullptr;
 
     Scope* m_mutable_parent = nullptr;
     const Scope* m_const_parent = nullptr;

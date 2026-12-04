@@ -13,7 +13,6 @@ static_library(
         'src/nodes.cc',
         'src/value.cc',
         'src/scope.cc',
-        'src/file_scope.cc',
         'src/evaluate.cc',
         'src/literals.cc',
         'src/functions.cc',
@@ -21,8 +20,6 @@ static_library(
         'src/format.cc',
         'src/integer.cc',
         'src/path_io.cc',
-        'src/file_manager.cc',
-        'src/import_manager.cc',
         'src/template.cc',
     ],
 )

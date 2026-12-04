@@ -16,9 +16,8 @@
 #include "template.h"
 #include "functions.h"
 #include "workspace.h"
-#include "file_scope.h"
 #include "format.h"
-#include "file_manager.h"
+#include "input_file.h"
 
 namespace gnarl {
 
@@ -265,8 +264,7 @@ Value get_path_info_impl(Scope* scope, std::span<const std::string> paths, PathI
     auto get_current_dir = [&currdir_cache, scope]() -> PathView {
         if (currdir_cache.has_value())
             return currdir_cache.value();
-        const FileScope* file = scope->file();
-        currdir_cache = file->input_file()->path();
+        currdir_cache = scope->file()->path();
         return currdir_cache.value();
     };
 
@@ -392,8 +390,7 @@ Value builtin_import(Scope* scope, Error* error, const Span& call_span, const st
 
     Span span = path_value.origin() ? *path_value.origin() : call_span;
 
-    const FileScope* file = scope->file();
-    const Scope* import_scope = file->workspace()->import_manager()->import_from(path, file, span, call_span, error);
+    const Scope* import_scope = Workspace::current()->import_from(path, scope, span, call_span, error);
     if (error->has_error()) 
         return Value();
 
@@ -405,9 +402,9 @@ Value builtin_import(Scope* scope, Error* error, const Span& call_span, const st
     import_scope->merge_into(scope, options, call_span, error);
 
     print("Improted: '{}' has {} templates, now we ('{}') have got {}\n",
-          import_scope->file()->input_file()->path().string(),
+          import_scope->file()->path().string(),
           import_scope->templates().size(),
-          scope->file()->input_file()->path().string(),
+          scope->file()->path().string(),
           scope->templates().size());
 
     return Value();
@@ -609,8 +606,7 @@ Value builtin_rebase_path(Scope* scope, Error* error, const Span& call_span, con
     if (current_base_path.is_absolute() || current_base_path.is_source_absolute())
         current_base_path = normalize(current_base_path);
     else {
-        const FileScope* file = scope->file();
-        Path absolute = Path(file->input_file()->path().parent());
+        Path absolute = Path(scope->file()->path().parent());
         absolute += current_base_path;
         current_base_path = normalize(absolute);
     }
@@ -730,8 +726,7 @@ Value builtin_path_exists(Scope* scope, Error* error, const Span& call_span, con
         return Value();
     const std::string& path = path_value.as_string();
 
-    const FileScope* file = scope->file();
-    const Path& current_dir = file->input_file()->path();
+    const Path& current_dir = scope->file()->path();
 
     Path resolved_path = resolve_unique(path, current_dir);
 
