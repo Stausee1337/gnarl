@@ -5,7 +5,6 @@
 #include <string>
 #include <unordered_map>
 #include "path_io.h"
-#include "position.h"
 #include "error.h"
 
 namespace gnarl {

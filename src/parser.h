@@ -6,8 +6,6 @@
 
 #include "error.h"
 #include "nodes.h"
-#include "token.h"
-
 
 namespace gnarl {
 struct TokInfo;

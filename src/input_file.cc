@@ -1,5 +1,7 @@
+
 #include "assertions.h"
 #include "input_file.h"
+#include "error.h"
 
 namespace gnarl {
 

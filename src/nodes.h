@@ -4,7 +4,7 @@
 #include <memory>
 #include <vector>
 
-#include "token.h"
+#include "lexer.h"
 
 namespace gnarl {
 

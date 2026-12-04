@@ -5,7 +5,6 @@
 #include "error.h"
 #include "format.h"
 #include "nodes.h"
-#include "token.h"
 #include "value.h"
 #include "scope.h"
 #include "assertions.h"

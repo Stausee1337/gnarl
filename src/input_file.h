@@ -4,9 +4,10 @@
 #include <string>
 #include <vector>
 #include "path_io.h"
-#include "error.h"
 
 namespace gnarl {
+
+class Error;
 
 class InputFile final {
 public:

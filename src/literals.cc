@@ -6,7 +6,6 @@
 #include "error.h"
 #include "lexer.h"
 #include "parser.h"
-#include "token.h"
 #include "value.h"
 #include "scope.h"
 #include "nodes.h"

@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "assertions.h"
-#include "position.h"
+#include "lexer.h"
 #include "nodes.h"
 
 namespace gnarl {

@@ -4,7 +4,7 @@
 
 #include "lexer.h"
 #include "assertions.h"
-#include "token.h"
+#include "error.h"
 
 namespace gnarl {
 
