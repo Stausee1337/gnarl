@@ -73,26 +73,26 @@ class StringParser final {
 public:
     struct Segment final {
         enum Kind {
-            DATA,
-            INTERPOLATED_IDENT,
-            INTERPOLATED_EXPR,
-            END,
+            Data,
+            InterpolatedIdent,
+            InterpolatedExpr,
+            End,
         };
 
         static Segment data(Position position, std::string_view text) {
-            return Segment(Kind::DATA, position, text);
+            return Segment(Kind::Data, position, text);
         }
 
         static Segment interpolated_ident(Position position, std::string_view text) {
-            return Segment(Kind::INTERPOLATED_IDENT, position, text);
+            return Segment(Kind::InterpolatedIdent, position, text);
         }
 
         static Segment interpolated_expr(Position position, std::string_view text) {
-            return Segment(Kind::INTERPOLATED_EXPR, position, text);
+            return Segment(Kind::InterpolatedExpr, position, text);
         }
 
         static Segment end() {
-            return Segment(Kind::END, {}, {});
+            return Segment(Kind::End, {}, {});
         }
 
         Kind kind() const { return m_kind; }
@@ -359,10 +359,10 @@ std::string expand_string_literal(const Token& token, const Scope* scope, Error*
 
     for (auto seg : p) {
         switch (seg.kind()) {
-            case StringParser::Segment::DATA:
+            case StringParser::Segment::Data:
                 result << seg.string();
                 break;
-            case StringParser::Segment::INTERPOLATED_IDENT:
+            case StringParser::Segment::InterpolatedIdent:
             {
                 const std::string_view& name = seg.string();
                 const Value* value = scope->get_value(name);
@@ -373,7 +373,7 @@ std::string expand_string_literal(const Token& token, const Scope* scope, Error*
                 result << value->stringify();
             }
             break;
-            case StringParser::Segment::INTERPOLATED_EXPR:
+            case StringParser::Segment::InterpolatedExpr:
             {
                 std::string_view data = seg.string();
                 std::vector<Token> tokens =  Lexer::sublex_to_buffer(seg.span().start(), data, error);

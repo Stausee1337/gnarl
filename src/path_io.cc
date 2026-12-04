@@ -25,9 +25,9 @@ repeat:
             m_current++;
             if (m_current < m_path.end() && *m_current == '/') {
                 m_current++;
-                component = Component(Component::SOURCE_DIR, std::string_view(&*start, m_current - start));
+                component = Component(Component::SourceDir, std::string_view(&*start, m_current - start));
             } else
-                component = Component(Component::ROOT_DIR, std::string_view(&*start, m_current - start));
+                component = Component(Component::RootDir, std::string_view(&*start, m_current - start));
             return true;
         }
     }
@@ -47,10 +47,10 @@ bool PathParser::parse_next_component(Component& component) {
     if (data == "") return false;
     else if (data == ".") return false;
     else if (data == "..") {
-        component = Component(Component::PARENT_DIR, data);
+        component = Component(Component::ParentDir, data);
         return true;
     }
-    component = Component(Component::NORMAL, data);
+    component = Component(Component::Normal, data);
     return true;
 }
 
@@ -88,19 +88,19 @@ Path& Path::operator+=(PathView view) {
 
 PathView::PathView(const PathParser::Component& component) {
     switch (component.kind) {
-        case PathParser::Component::NORMAL:
+        case PathParser::Component::Normal:
             m_length = component.data.size();
             m_data = component.data.data();
             break;
-        case PathParser::Component::ROOT_DIR:
+        case PathParser::Component::RootDir:
             m_length = 1;
             m_data = "/";
             break;
-        case PathParser::Component::SOURCE_DIR:
+        case PathParser::Component::SourceDir:
             m_length = 2;
             m_data = "//";
             break;
-        case PathParser::Component::PARENT_DIR:
+        case PathParser::Component::ParentDir:
             m_length = 2;
             m_data = "..";
             break;
@@ -111,14 +111,14 @@ bool PathView::is_absolute() const {
     PathParser parser = components();
     PathParser::Component first;
     if (!parser.advance(first)) return false;
-    return first.kind == PathParser::Component::ROOT_DIR;
+    return first.kind == PathParser::Component::RootDir;
 }
 
 bool PathView::is_source_absolute() const {
     PathParser parser = components();
     PathParser::Component first;
     if (!parser.advance(first)) return false;
-    return first.kind == PathParser::Component::SOURCE_DIR;
+    return first.kind == PathParser::Component::SourceDir;
 }
 
 PathView PathView::parent() const {
@@ -176,25 +176,25 @@ Path normalize(PathView path, bool keep_source_dir) {
 
     // TODO: maybe figure out a way to write without goto?
     PathParser* parser = &path_parser;
-    if (component.kind == PathParser::Component::SOURCE_DIR && !keep_source_dir)
+    if (component.kind == PathParser::Component::SourceDir && !keep_source_dir)
         parser = &source_dir_parser;
     else
         goto do_parse;
 
     while (parser->advance(component)) {
 do_parse:
-        if (component.kind != PathParser::Component::PARENT_DIR) {
+        if (component.kind != PathParser::Component::ParentDir) {
             components.push_back(component);
             continue;
         }
         PathParser::Component::Kind* prev_kind = &(components.end() - 1)->kind;
-        if (components.size() > 1 && *prev_kind != PathParser::Component::PARENT_DIR)
+        if (components.size() > 1 && *prev_kind != PathParser::Component::ParentDir)
             components.pop_back();
         else if (components.size() == 1 && 
-                *prev_kind != PathParser::Component::ROOT_DIR &&
-                *prev_kind != PathParser::Component::PARENT_DIR)
+                *prev_kind != PathParser::Component::RootDir &&
+                *prev_kind != PathParser::Component::ParentDir)
             components.pop_back();
-        else if (components.size() == 1 && *prev_kind != PathParser::Component::ROOT_DIR)
+        else if (components.size() == 1 && *prev_kind != PathParser::Component::RootDir)
             components.push_back(component);
         else if (components.size() == 0)
             components.push_back(component);

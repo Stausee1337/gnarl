@@ -15,6 +15,6 @@ int main() {
         gnarl::run_gnarl(&workspace, &code);
     }
 
-    return code;
+    return static_cast<int>(code);
 }
 

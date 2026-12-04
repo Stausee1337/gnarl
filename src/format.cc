@@ -18,25 +18,25 @@ void Formatter::flush() {
 
 void TypeErasedParameter::format(Formatter& fmt) const {
     switch (m_type) {
-        case Type::INTEGER:
+        case Type::SignedInteger:
         {
             std::string str = std::to_string(m_integer);
-            fmt.write(str.data(), str.size());
+            fmt.write(str);
         }
         break;
-        case Type::UNSIGNED_INTEGER:
+        case Type::UnsignedInteger:
         {
             std::string str = std::to_string(m_uinteger);
-            fmt.write(str.data(), str.size());
+            fmt.write(str);
         }
         break;
-        case Type::CHAR:
+        case Type::Char:
             fmt.write(&m_char, 1);
             break;
-        case Type::STRING_VIEW:
+        case Type::StringView:
             fmt.write(m_string_view.data(), m_string_view.size());
             break;
-        case Type::FORMATABLE:
+        case Type::Formattable:
             m_formatable.m_format_fn(m_formatable.m_value, fmt);
             break;
     }
@@ -204,10 +204,10 @@ void format_impl(Formatter& fmt, FixedString string, const TypeErasedParameterAr
         if (argument.fill_width < 0) {
             TypeErasedParameter fill_width_param = parameters[current_param++];
             switch (fill_width_param.type()) {
-                case TypeErasedParameter::INTEGER:
+                case TypeErasedParameter::SignedInteger:
                     padding_length = fill_width_param.integer();
                     break;
-                case TypeErasedParameter::UNSIGNED_INTEGER:
+                case TypeErasedParameter::UnsignedInteger:
                     padding_length = fill_width_param.uinteger();
                     break;
                 default:

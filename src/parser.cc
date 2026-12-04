@@ -7,19 +7,6 @@
 
 namespace gnarl {
 
-enum Precedence {
-    PREC_NONE = -1,
-    PREC_ASSIGNMENT = 1,
-    PREC_BOOLEAN_OR = 2,
-    PREC_BOOLEAN_AND = 3,
-
-    PREC_EQUALITY = 4,
-    PREC_COMPARISON = 5,
-    PREC_ADDITION = 6,
-    PREC_PREFIX = 7,
-    PREC_CALL = 8,
-    PREC_DOT = 9,
-};
 
 using PrefixFn = std::unique_ptr<BaseNode>(Parser::*)();
 using InfixFn = std::unique_ptr<BaseNode>(Parser::*)(std::unique_ptr<BaseNode> lhs);
@@ -31,47 +18,47 @@ struct TokInfo final {
 };
 
 const TokInfo Parser::expression_table[] = {
-    {nullptr, nullptr, PREC_NONE}, // Error
-    {nullptr, nullptr, PREC_NONE}, // EOS
+    {nullptr, nullptr, Precedence::None}, // Error
+    {nullptr, nullptr, Precedence::None}, // EOS
 
-    {&Parser::parse_literal, nullptr, PREC_NONE}, // String
-    {&Parser::parse_literal, nullptr, PREC_NONE}, // Integer
+    {&Parser::parse_literal, nullptr, Precedence::None}, // String
+    {&Parser::parse_literal, nullptr, Precedence::None}, // Integer
 
-    {&Parser::parse_identifier_or_call, nullptr, PREC_NONE}, // Identifier
-    {nullptr, nullptr, PREC_NONE}, // If
-    {nullptr, nullptr, PREC_NONE}, // Else
-    {&Parser::parse_literal, nullptr, PREC_NONE}, // True
-    {&Parser::parse_literal, nullptr, PREC_NONE}, // False
+    {&Parser::parse_identifier_or_call, nullptr, Precedence::None}, // Identifier
+    {nullptr, nullptr, Precedence::None}, // If
+    {nullptr, nullptr, Precedence::None}, // Else
+    {&Parser::parse_literal, nullptr, Precedence::None}, // True
+    {&Parser::parse_literal, nullptr, Precedence::None}, // False
 
-    {nullptr, &Parser::parse_assign_operator, PREC_ASSIGNMENT}, // Equal
-    {nullptr, &Parser::parse_binary_operator, PREC_ADDITION}, // Plus
-    {nullptr, &Parser::parse_binary_operator, PREC_ADDITION}, // Minus
-    {nullptr, &Parser::parse_assign_operator, PREC_ASSIGNMENT}, // PlusEquals
-    {nullptr, &Parser::parse_assign_operator, PREC_ASSIGNMENT}, // MinusEquals
-    {nullptr, &Parser::parse_binary_operator, PREC_EQUALITY}, // EqualEqual
-    {nullptr, &Parser::parse_binary_operator, PREC_EQUALITY}, // NotEqual
-    {nullptr, &Parser::parse_binary_operator, PREC_COMPARISON}, // LessEqual
-    {nullptr, &Parser::parse_binary_operator, PREC_COMPARISON}, // GreaterEqual
-    {nullptr, &Parser::parse_binary_operator, PREC_COMPARISON}, // LessThan
-    {nullptr, &Parser::parse_binary_operator, PREC_COMPARISON}, // GreaterThan
-    {nullptr, &Parser::parse_binary_operator, PREC_BOOLEAN_AND}, // BooleanAnd
-    {nullptr, &Parser::parse_binary_operator, PREC_BOOLEAN_OR}, // BooleanOr
-    {&Parser::parse_not, nullptr, PREC_NONE}, // Bang
-    {nullptr, &Parser::parse_dot, PREC_DOT}, // Dot
-    {nullptr, nullptr, PREC_NONE}, // Comma
+    {nullptr, &Parser::parse_assign_operator, Precedence::Assignment}, // Equal
+    {nullptr, &Parser::parse_binary_operator, Precedence::Addition}, // Plus
+    {nullptr, &Parser::parse_binary_operator, Precedence::Addition}, // Minus
+    {nullptr, &Parser::parse_assign_operator, Precedence::Assignment}, // PlusEquals
+    {nullptr, &Parser::parse_assign_operator, Precedence::Assignment}, // MinusEquals
+    {nullptr, &Parser::parse_binary_operator, Precedence::Equality}, // EqualEqual
+    {nullptr, &Parser::parse_binary_operator, Precedence::Equality}, // NotEqual
+    {nullptr, &Parser::parse_binary_operator, Precedence::Comparison}, // LessEqual
+    {nullptr, &Parser::parse_binary_operator, Precedence::Comparison}, // GreaterEqual
+    {nullptr, &Parser::parse_binary_operator, Precedence::Comparison}, // LessThan
+    {nullptr, &Parser::parse_binary_operator, Precedence::Comparison}, // GreaterThan
+    {nullptr, &Parser::parse_binary_operator, Precedence::BooleanAnd}, // BooleanAnd
+    {nullptr, &Parser::parse_binary_operator, Precedence::BooleanOr}, // BooleanOr
+    {&Parser::parse_not, nullptr, Precedence::None}, // Bang
+    {nullptr, &Parser::parse_dot, Precedence::Dot}, // Dot
+    {nullptr, nullptr, Precedence::None}, // Comma
 
-    {&Parser::parse_paren, nullptr, PREC_NONE}, // LParen
-    {nullptr, nullptr, PREC_NONE}, // RParen
-    {&Parser::parse_list, &Parser::parse_subscript, PREC_CALL}, // LBracket
-    {nullptr, nullptr, PREC_NONE}, // RBracket
-    {&Parser::parse_block, nullptr, PREC_NONE}, // LCurly
-    {nullptr, nullptr, PREC_NONE}, // RCurly
+    {&Parser::parse_paren, nullptr, Precedence::None}, // LParen
+    {nullptr, nullptr, Precedence::None}, // RParen
+    {&Parser::parse_list, &Parser::parse_subscript, Precedence::Call}, // LBracket
+    {nullptr, nullptr, Precedence::None}, // RBracket
+    {&Parser::parse_block, nullptr, Precedence::None}, // LCurly
+    {nullptr, nullptr, Precedence::None}, // RCurly
 
-    {nullptr, nullptr, PREC_NONE}, // UnknownOp
+    {nullptr, nullptr, Precedence::None}, // UnknownOp
 
-    {nullptr, nullptr, PREC_NONE}, // LineComment
-    {nullptr, nullptr, PREC_NONE}, // SuffixComment
-    {&Parser::parse_block_comment, nullptr, PREC_NONE}, // BlockComment
+    {nullptr, nullptr, Precedence::None}, // LineComment
+    {nullptr, nullptr, Precedence::None}, // SuffixComment
+    {&Parser::parse_block_comment, nullptr, Precedence::None}, // BlockComment
 };
 
 std::unique_ptr<BaseNode> Parser::parse_file() {
@@ -178,7 +165,7 @@ std::unique_ptr<BaseNode> Parser::parse_conditional() {
     return conditional;
 }
 
-std::unique_ptr<BaseNode> Parser::parse_expression(int min_prec) {
+std::unique_ptr<BaseNode> Parser::parse_expression(Precedence min_prec) {
     if (is_eof())
         return std::unique_ptr<BaseNode>();
 
@@ -216,7 +203,7 @@ std::unique_ptr<BaseNode> Parser::parse_prefix_expression() {
 
 std::unique_ptr<BaseNode> Parser::parse_not() {
     const Token& token = bump();
-    auto rhs = parse_expression(PREC_PREFIX + 1);
+    auto rhs = parse_expression(Precedence::Prefix + 1);
     if (!rhs) {
         if (error->has_error())
             return std::unique_ptr<BaseNode>();
@@ -298,7 +285,7 @@ std::unique_ptr<BaseNode> Parser::parse_assign_operator(std::unique_ptr<BaseNode
     }
 
     const Token& token = bump();
-    auto rhs = parse_expression(PREC_ASSIGNMENT + 1);
+    auto rhs = parse_expression(Precedence::Assignment + 1);
     if (!rhs) {
         if (error->has_error())
             return std::unique_ptr<BaseNode>();
@@ -319,7 +306,7 @@ std::unique_ptr<BaseNode> Parser::parse_dot(std::unique_ptr<BaseNode> lhs) {
         return std::unique_ptr<BaseNode>();
     }
 
-    auto rhs = parse_expression(PREC_DOT);
+    auto rhs = parse_expression(Precedence::Dot);
     if (!rhs || rhs->as_identifier() == nullptr) {
         if (error->has_error())
             return std::unique_ptr<BaseNode>();
@@ -375,7 +362,7 @@ std::unique_ptr<ListNode> Parser::parse_comma_seperated_list(TokenKind end_token
             return std::unique_ptr<ListNode>();
         }
 
-        std::unique_ptr<BaseNode> expr = parse_expression(PREC_BOOLEAN_OR);
+        std::unique_ptr<BaseNode> expr = parse_expression(Precedence::BooleanOr);
         if (error->has_error())
             return std::unique_ptr<ListNode>();
 

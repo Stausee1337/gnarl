@@ -6,9 +6,9 @@
 
 namespace gnarl {
 
-enum ExitCode : int {
-    SUCCESS,
-    FAILIURE,
+enum class ExitCode : int {
+    Success,
+    Failure,
 };
 
 void run_gnarl(Workspace* workspace, ExitCode* exit_code);

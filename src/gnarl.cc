@@ -48,7 +48,7 @@ void run_gnarl(Workspace* workspace, ExitCode* exit_code) {
 
     if (error.has_error()) {
         error.print_to_stdout();
-        *exit_code = FAILIURE;
+        *exit_code = ExitCode::Failure;
     }
 }
 

@@ -12,6 +12,29 @@
 namespace gnarl {
 struct TokInfo;
 
+enum class Precedence : int8_t {
+    None = -1,
+    Lowest = 0,
+    Assignment = 1,
+    BooleanOr = 2,
+    BooleanAnd = 3,
+
+    Equality = 4,
+    Comparison = 5,
+    Addition = 6,
+    Prefix = 7,
+    Call = 8,
+    Dot = 9,
+};
+
+constexpr bool operator<(Precedence lhs, Precedence rhs) {
+    return static_cast<int>(lhs) < static_cast<int>(rhs);
+}
+
+constexpr Precedence operator+(Precedence precedence, int offset) {
+    return static_cast<Precedence>(static_cast<int>(precedence) + offset);
+}
+
 class Parser final {
 public:
 
@@ -29,7 +52,7 @@ private:
     std::unique_ptr<BaseNode> parse_statement();
     std::unique_ptr<BaseNode> parse_conditional();
 
-    std::unique_ptr<BaseNode> parse_expression(int min_prec = 0);
+    std::unique_ptr<BaseNode> parse_expression(Precedence min_prec = Precedence::Lowest);
     std::unique_ptr<BaseNode> parse_prefix_expression();
 
     std::unique_ptr<BaseNode> parse_not();

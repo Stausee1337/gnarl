@@ -47,11 +47,11 @@ void generic_format_fn(const void* self_erased, Formatter& fmt) {
 class TypeErasedParameter final {
 public:
     enum Type {
-        INTEGER,
-        UNSIGNED_INTEGER,
-        CHAR,
-        STRING_VIEW,
-        FORMATABLE,
+        SignedInteger,
+        UnsignedInteger,
+        Char,
+        StringView,
+        Formattable,
     };
 
     struct ErasedFormatable {
@@ -62,30 +62,30 @@ public:
     template<Integer Int>
         requires (!is_unsigned<Int> && !is_char<Int>)
     TypeErasedParameter(Int value)
-        : m_type(Type::INTEGER),
+        : m_type(Type::SignedInteger),
         m_integer(value)
     { }
 
     template<Integer Int>
         requires (is_unsigned<Int>)
     TypeErasedParameter(Int value)
-        : m_type(Type::UNSIGNED_INTEGER),
+        : m_type(Type::UnsignedInteger),
         m_uinteger(value)
     { }
 
     template<Formatable T>
     TypeErasedParameter(const T& formatable)
-        : m_type(Type::FORMATABLE),
+        : m_type(Type::Formattable),
         m_formatable { .m_value = &formatable, .m_format_fn = generic_format_fn<T> }
     { }
 
     TypeErasedParameter(char c)
-        : m_type(Type::CHAR),
+        : m_type(Type::Char),
         m_char(c)
     {}
 
     TypeErasedParameter(const std::string_view& string_view)
-        : m_type(Type::STRING_VIEW),
+        : m_type(Type::StringView),
         m_string_view(string_view)
     {}
 

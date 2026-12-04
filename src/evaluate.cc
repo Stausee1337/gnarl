@@ -48,19 +48,19 @@ Value* try_lookup_mutable(Scope* scope, Error* error, const Token& token) {
     return value;
 }
 
-enum Mutability {
-    MUT_MUTABLE,
-    MUT_IMMUTABLE
+enum class Mutability {
+    Mutable,
+    Immutable
 };
 
 template<Mutability M, typename T>
-using GenericRef = std::conditional_t<M == MUT_MUTABLE, T&, const T&>;
+using GenericRef = std::conditional_t<M == Mutability::Mutable, T&, const T&>;
 
 template<Mutability M, typename T>
-using GenericPtr = std::conditional_t<M == MUT_MUTABLE, T*, const T*>;
+using GenericPtr = std::conditional_t<M == Mutability::Mutable, T*, const T*>;
 
 template<Mutability M, typename T>
-using GenericResult = std::conditional_t<M == MUT_MUTABLE, T*, T const**>;
+using GenericResult = std::conditional_t<M == Mutability::Mutable, T*, T const**>;
 
 template<Mutability MUT>
 void access_list(Scope* scope, Error* error,
@@ -99,7 +99,7 @@ void access_list(Scope* scope, Error* error,
         return;
     }
 
-    if constexpr (MUT == MUT_MUTABLE)
+    if constexpr (MUT == Mutability::Mutable)
         list[subscript] = std::move(*result);
     else
         *result = &list[subscript];
@@ -132,7 +132,7 @@ void access_scope(Scope* scope, Error* error,
         member_span = node->get_span();
     }
 
-    if constexpr (MUT == MUT_MUTABLE)  {
+    if constexpr (MUT == Mutability::Mutable)  {
         obj.set_value(member_name, std::move(*result));
     } else {
         const Value* value = obj.get_value(member_name);
@@ -151,7 +151,7 @@ void generic_accessor(Scope* scope, Error* error,
         const AccessorNode& accessor,
         GenericResult<MUT, Value> result) {
     GenericPtr<MUT, Value> value;
-    if constexpr (MUT == MUT_MUTABLE)
+    if constexpr (MUT == Mutability::Mutable)
         value = try_lookup_mutable(scope, error, accessor.base());
     else
         value = try_lookup(scope, error, accessor.base());
@@ -189,7 +189,7 @@ void generic_accessor(Scope* scope, Error* error,
  
 Value AccessorNode::evaluate(Scope* scope, Error* error) const {
     const Value* result;
-    generic_accessor<MUT_IMMUTABLE>(scope, error, *this, &result);
+    generic_accessor<Mutability::Immutable>(scope, error, *this, &result);
     if (error->has_error())
         return Value();
     Value mutable_copy(*result);
@@ -198,7 +198,7 @@ Value AccessorNode::evaluate(Scope* scope, Error* error) const {
 }
 
 void AccessorNode::evaluate_set(Scope* scope, Error* error, Value value) const {
-    generic_accessor<MUT_MUTABLE>(scope, error, *this, &value);
+    generic_accessor<Mutability::Mutable>(scope, error, *this, &value);
 }
 
 bool evaluate_integer_comparisson(Error* error, TokenKind op, const Value& lhs_value, const Value& rhs_value, const Span& cmp_span) {
@@ -264,9 +264,9 @@ void remove_matches_from_list(std::vector<Value>& list, const Value& to_remove, 
     }
 }
 
-enum Arithmetic {
-    ATH_PLUS,
-    ATH_MINUS,
+enum class Arithmetic {
+    Plus,
+    Minus,
 };
 
 template<Arithmetic ATH>
@@ -276,14 +276,14 @@ Value evaluate_object_arithmetic(Error* error, const Value& lhs_value, const Val
     if (lhs_value.kind() == rhs_value.kind())
         kind = lhs_value.kind();
 
-    if constexpr (ATH == ATH_MINUS)
+    if constexpr (ATH == Arithmetic::Minus)
         kind = kind == Value::Kind::String ? Value::Kind::None : kind;
 
     if (!(kind == Value::Kind::Integer || kind == Value::Kind::String || kind == Value::Kind::List)) {
         const char* op_name;
         const char* op_symbol;
 
-        if constexpr (ATH == ATH_PLUS) {
+        if constexpr (ATH == Arithmetic::Plus) {
             op_name = "add";
             op_symbol = assignop ? "+=" : "+";
         } else {
@@ -303,7 +303,7 @@ Value evaluate_object_arithmetic(Error* error, const Value& lhs_value, const Val
 
     switch (kind) {
         case Value::Kind::Integer:
-            if constexpr (ATH == ATH_PLUS)
+            if constexpr (ATH == Arithmetic::Plus)
                 return Value(op_node, lhs_value.as_integer() + rhs_value.as_integer());
             else
                 return Value(op_node, lhs_value.as_integer() - rhs_value.as_integer());
@@ -311,7 +311,7 @@ Value evaluate_object_arithmetic(Error* error, const Value& lhs_value, const Val
             return Value(op_node, lhs_value.as_string() + rhs_value.as_string());
         case Value::Kind::List:
         {
-            if constexpr (ATH == ATH_PLUS) {
+            if constexpr (ATH == Arithmetic::Plus) {
                 std::vector<Value> result;
                 for (const auto& value : lhs_value.as_list())
                     result.push_back(std::move(value));
@@ -337,9 +337,9 @@ Value evaluate_object_arithmetic(Error* error, const Value& lhs_value, const Val
 
 constexpr std::string_view OPERATOR_EMPTY_MSG = "Operator requires a value";
 
-enum Boolean {
-    BOOLEAN_OR,
-    BOOLEAN_AND,
+enum class Boolean : bool {
+    Or = false,
+    And = true
 };
 
 template<Boolean BOOLEAN>
@@ -351,7 +351,7 @@ Value evaluate_boolean_operator(Scope* scope, Error* error, const BaseNode& lhs_
         return Value();
 
     const char* operator_symbol;
-    if constexpr (BOOLEAN == BOOLEAN_OR)
+    if constexpr (BOOLEAN == Boolean::Or)
         operator_symbol = "||";
     else
         operator_symbol = "&&";
@@ -365,7 +365,7 @@ Value evaluate_boolean_operator(Scope* scope, Error* error, const BaseNode& lhs_
     }
 
     lhs_value.set_origin(op_node->get_span());
-    if (lhs_value.as_boolean() ^ BOOLEAN) return lhs_value;
+    if (lhs_value.as_boolean() ^ static_cast<bool>(BOOLEAN)) return lhs_value;
 
     Value rhs_value = try_evaluate_to_value(
         scope, error, rhs_node, rhs_node.get_span(),
@@ -390,9 +390,9 @@ Value evaluate_binary_operator(Scope* scope, Error* error, const BinaryOpNode& o
 
     TokenKind op = op_node.tok().kind();
     if (op == TokenKind::BooleanOr)
-        return evaluate_boolean_operator<BOOLEAN_OR>(scope, error, lhs_node, rhs_node, &op_node);
+        return evaluate_boolean_operator<Boolean::Or>(scope, error, lhs_node, rhs_node, &op_node);
     else if (op == TokenKind::BooleanAnd)
-        return evaluate_boolean_operator<BOOLEAN_AND>(scope, error, lhs_node, rhs_node, &op_node);
+        return evaluate_boolean_operator<Boolean::And>(scope, error, lhs_node, rhs_node, &op_node);
 
     Value lhs_value = try_evaluate_to_value(
         scope, error, lhs_node, lhs_node.get_span(),
@@ -417,9 +417,9 @@ Value evaluate_binary_operator(Scope* scope, Error* error, const BinaryOpNode& o
         case TokenKind::GreaterThan:
             return Value(&op_node, evaluate_integer_comparisson(error, op, lhs_value, rhs_value, op_node.get_span()));
         case TokenKind::Plus:
-            return evaluate_object_arithmetic<ATH_PLUS>(error, lhs_value, rhs_value, &op_node);
+            return evaluate_object_arithmetic<Arithmetic::Plus>(error, lhs_value, rhs_value, &op_node);
         case TokenKind::Minus:
-            return evaluate_object_arithmetic<ATH_MINUS>(error, lhs_value, rhs_value, &op_node);
+            return evaluate_object_arithmetic<Arithmetic::Minus>(error, lhs_value, rhs_value, &op_node);
         default:
             ABORT("invalid token kind in BinaryOpNode");
     }
@@ -446,10 +446,10 @@ Value BinaryOpNode::evaluate(Scope* scope, Error* error) const {
     Value value;
     switch (op) {
         case TokenKind::Plus:
-            value = evaluate_object_arithmetic<ATH_PLUS>(error, lhs_value, rhs_value, this, /*assignop=*/ true);
+            value = evaluate_object_arithmetic<Arithmetic::Plus>(error, lhs_value, rhs_value, this, /*assignop=*/ true);
             break;
         case TokenKind::Minus:
-            value = evaluate_object_arithmetic<ATH_MINUS>(error, lhs_value, rhs_value, this, /*assignop=*/ true);
+            value = evaluate_object_arithmetic<Arithmetic::Minus>(error, lhs_value, rhs_value, this, /*assignop=*/ true);
             break;
         default:
             value = std::move(rhs_value);
@@ -518,7 +518,7 @@ Value ConditionalNode::evaluate(Scope* scope, Error* error) const {
 
 template<Mutability MUT>
 void generic_identifier(Scope* scope, Error* error, const Token& identifier, GenericResult<MUT, Value> result) {
-    if constexpr (MUT == MUT_MUTABLE)
+    if constexpr (MUT == Mutability::Mutable)
         scope->set_value(identifier.value(), std::move(*result));
     else {
         *result = try_lookup(scope, error, identifier);
@@ -529,7 +529,7 @@ void generic_identifier(Scope* scope, Error* error, const Token& identifier, Gen
 
 Value IdentifierNode::evaluate(Scope* scope, Error* error) const {
     const Value* result = nullptr;
-    generic_identifier<MUT_IMMUTABLE>(scope, error, m_tok, &result);
+    generic_identifier<Mutability::Immutable>(scope, error, m_tok, &result);
     if (error->has_error())
         return Value();
     Value mutable_copy(*result);
@@ -538,7 +538,7 @@ Value IdentifierNode::evaluate(Scope* scope, Error* error) const {
 }
 
 void IdentifierNode::evaluate_set(Scope* scope, Error* error, Value value) const {
-    generic_identifier<MUT_MUTABLE>(scope, error, m_tok, &value);
+    generic_identifier<Mutability::Mutable>(scope, error, m_tok, &value);
 }
 
 Value ListNode::evaluate(Scope* scope, Error* error) const {
