@@ -13,46 +13,39 @@
 
 namespace gnarl {
 
-#define CONTEXT Scope* scope, Error* error
-
-#define EVAL2VAL(node, rv, ...) \
-    ({                                                                                  \
-        Value result = (node).evaluate(scope, error);                                   \
-        if (error->has_error())                                                         \
-            return (rv);                                                                \
-        if (result.kind() == Value::Kind::None) {                                       \
-            *error = make_void_value_error((node).get_span() __VA_OPT__(,) __VA_ARGS__);\
-            return (rv);                                                                \
-        }                                                                               \
-        result;                                                                         \
-    })
-
-
-#define LOOKUP(token, rv)                                           \
-    ({                                                              \
-        const Value* value = scope->get_value(token.value());       \
-        if (!value) {                                               \
-            *error = Error(token.span(), "Undefined identifier");   \
-            return (rv);                                            \
-        }                                                           \
-        value;                                                      \
-    })
-
-#define LOOKUP_MUT(token, rv)                                       \
-    ({                                                              \
-        Value* value = scope->get_value_mutable(token.value());     \
-        if (!value) {                                               \
-            *error = Error(token.span(), "Undefined identifier");   \
-            return (rv);                                            \
-        }                                                           \
-        value;                                                      \
-    })
-
-Error make_void_value_error(
+template <typename Node>
+Value try_evaluate_to_value(
+    Scope* scope, Error* error,
+    const Node& node,
     const Span& span,
     std::string message = "This does not evaluate to a value",
-    std::string help = "I can't do something with nothing") {
-    return Error(span, message, help);
+    std::string help = "I can't do something with nothing"
+) {
+    Value result = node.evaluate(scope, error);
+    if (error->has_error())
+        return Value();
+    if (result.kind() != Value::Kind::None)
+        return result;
+    *error = Error(span, message, help);
+    return Value();
+}
+
+const Value* try_lookup(Scope* scope, Error* error, const Token& token) {
+    const Value* value = scope->get_value(token.value());
+    if (!value) {
+        *error = Error(token.span(), "Undefined identifier");
+        return nullptr;
+    }
+    return value;
+}
+
+Value* try_lookup_mutable(Scope* scope, Error* error, const Token& token) {
+    Value* value = scope->get_value_mutable(token.value());
+    if (!value) {
+        *error = Error(token.span(), "Undefined identifier");
+        return nullptr;
+    }
+    return value;
 }
 
 enum Mutability {
@@ -70,11 +63,14 @@ template<Mutability M, typename T>
 using GenericResult = std::conditional_t<M == MUT_MUTABLE, T*, T const**>;
 
 template<Mutability MUT>
-void access_list(CONTEXT,
+void access_list(Scope* scope, Error* error,
         GenericRef<MUT, std::vector<Value>> list,
         const BaseNode& subscript_node,
         GenericResult<MUT, Value> result) {
-    Value subscript_value = EVAL2VAL(subscript_node, (void)0);
+    Value subscript_value = try_evaluate_to_value(
+        scope, error, subscript_node, subscript_node.get_span());
+    if (error->has_error())
+        return;
     if (!subscript_value.typeck(Value::Kind::Integer, error, subscript_node.get_span()))
         return;
     int64_t subscript = subscript_value.as_integer();
@@ -110,7 +106,7 @@ void access_list(CONTEXT,
 }
 
 template<Mutability MUT>
-void access_scope(CONTEXT,
+void access_scope(Scope* scope, Error* error,
         GenericRef<MUT, Scope> obj,
         const AccessorNode& accessor_node,
         bool is_subscript,
@@ -122,7 +118,10 @@ void access_scope(CONTEXT,
         const BaseNode& subscript_node = *accessor_node.subscript();
         member_span = subscript_node.get_span();
 
-        Value subscript_value = EVAL2VAL(subscript_node, (void)0);
+        Value subscript_value = try_evaluate_to_value(
+            scope, error, subscript_node, subscript_node.get_span());
+        if (error->has_error())
+            return;
         if (!subscript_value.typeck(Value::Kind::String, error, member_span))
             return;
         member_name = subscript_value.as_string();
@@ -148,14 +147,16 @@ void access_scope(CONTEXT,
 }
 
 template<Mutability MUT>
-void generic_accessor(CONTEXT,
+void generic_accessor(Scope* scope, Error* error,
         const AccessorNode& accessor,
         GenericResult<MUT, Value> result) {
     GenericPtr<MUT, Value> value;
     if constexpr (MUT == MUT_MUTABLE)
-        value = LOOKUP_MUT(accessor.base(), (void)0);
+        value = try_lookup_mutable(scope, error, accessor.base());
     else
-        value = LOOKUP(accessor.base(), (void)0);
+        value = try_lookup(scope, error, accessor.base());
+    if (error->has_error())
+        return;
 
     bool is_subscript = !!accessor.subscript();
 
@@ -186,7 +187,7 @@ void generic_accessor(CONTEXT,
     return;
 }
  
-Value AccessorNode::evaluate(CONTEXT) const {
+Value AccessorNode::evaluate(Scope* scope, Error* error) const {
     const Value* result;
     generic_accessor<MUT_IMMUTABLE>(scope, error, *this, &result);
     if (error->has_error())
@@ -196,7 +197,7 @@ Value AccessorNode::evaluate(CONTEXT) const {
     return mutable_copy;
 }
 
-void AccessorNode::evaluate_set(CONTEXT, Value value) const {
+void AccessorNode::evaluate_set(Scope* scope, Error* error, Value value) const {
     generic_accessor<MUT_MUTABLE>(scope, error, *this, &value);
 }
 
@@ -334,17 +335,20 @@ Value evaluate_object_arithmetic(Error* error, const Value& lhs_value, const Val
     } 
 }
 
-#define EMPTY_MSG "Operator requires a value"
+constexpr std::string_view OPERATOR_EMPTY_MSG = "Operator requires a value";
 
 enum Boolean {
     BOOLEAN_OR,
     BOOLEAN_AND,
 };
 
-
 template<Boolean BOOLEAN>
-Value evaluate_boolean_operator(CONTEXT, const BaseNode& lhs_node, const BaseNode& rhs_node, const BinaryOpNode* op_node) {
-    Value lhs_value = EVAL2VAL(lhs_node, Value(), EMPTY_MSG, "The thing on the left does not evaluate to a value");
+Value evaluate_boolean_operator(Scope* scope, Error* error, const BaseNode& lhs_node, const BaseNode& rhs_node, const BinaryOpNode* op_node) {
+    Value lhs_value = try_evaluate_to_value(
+        scope, error, lhs_node, lhs_node.get_span(),
+        std::string(OPERATOR_EMPTY_MSG), "The thing on the left does not evaluate to a value");
+    if (error->has_error())
+        return Value();
 
     const char* operator_symbol;
     if constexpr (BOOLEAN == BOOLEAN_OR)
@@ -363,7 +367,11 @@ Value evaluate_boolean_operator(CONTEXT, const BaseNode& lhs_node, const BaseNod
     lhs_value.set_origin(op_node->get_span());
     if (lhs_value.as_boolean() ^ BOOLEAN) return lhs_value;
 
-    Value rhs_value = EVAL2VAL(rhs_node, Value(), EMPTY_MSG, "The thing on the right does not evaluate to a value");
+    Value rhs_value = try_evaluate_to_value(
+        scope, error, rhs_node, rhs_node.get_span(),
+        std::string(OPERATOR_EMPTY_MSG), "The thing on the right does not evaluate to a value");
+    if (error->has_error())
+        return Value();
     if (rhs_value.kind() != Value::Kind::Boolean) {
         Span span = rhs_value.origin() ? *rhs_value.origin() : op_node->get_span();
         *error = Error(span,
@@ -376,7 +384,7 @@ Value evaluate_boolean_operator(CONTEXT, const BaseNode& lhs_node, const BaseNod
     return rhs_value;
 }
 
-Value evaluate_binary_operator(CONTEXT, const BinaryOpNode& op_node) {
+Value evaluate_binary_operator(Scope* scope, Error* error, const BinaryOpNode& op_node) {
     const BaseNode& lhs_node = *op_node.lhs();
     const BaseNode& rhs_node = *op_node.rhs();
 
@@ -386,8 +394,17 @@ Value evaluate_binary_operator(CONTEXT, const BinaryOpNode& op_node) {
     else if (op == TokenKind::BooleanAnd)
         return evaluate_boolean_operator<BOOLEAN_AND>(scope, error, lhs_node, rhs_node, &op_node);
 
-    Value lhs_value = EVAL2VAL(lhs_node, Value(), EMPTY_MSG, "The thing on the left does not evaluate to a value");
-    Value rhs_value = EVAL2VAL(rhs_node, Value(), EMPTY_MSG, "The thing on the right does not evaluate to a value");
+    Value lhs_value = try_evaluate_to_value(
+        scope, error, lhs_node, lhs_node.get_span(),
+        std::string(OPERATOR_EMPTY_MSG), "The thing on the left does not evaluate to a value");
+    if (error->has_error())
+        return Value();
+
+    Value rhs_value = try_evaluate_to_value(
+        scope, error, rhs_node, rhs_node.get_span(),
+        std::string(OPERATOR_EMPTY_MSG), "The thing on the right does not evaluate to a value");
+    if (error->has_error())
+        return Value();
 
     switch (op) {
         case TokenKind::EqualEqual:
@@ -408,9 +425,7 @@ Value evaluate_binary_operator(CONTEXT, const BinaryOpNode& op_node) {
     }
 }
 
-#undef EMPTY_MSG
-
-Value BinaryOpNode::evaluate(CONTEXT) const {
+Value BinaryOpNode::evaluate(Scope* scope, Error* error) const {
     TokenKind op = m_tok.kind();
     if (!(op == TokenKind::Equal || op == TokenKind::PlusEquals || op == TokenKind::MinusEquals))
         return evaluate_binary_operator(scope, error, *this);
@@ -422,7 +437,11 @@ Value BinaryOpNode::evaluate(CONTEXT) const {
             return Value();
     }
 
-    Value rhs_value = EVAL2VAL(*m_rhs, Value(), "Operator requires rvalue", "The thing on the right does not evaluate to a value");
+    Value rhs_value = try_evaluate_to_value(
+        scope, error, *m_rhs, m_rhs->get_span(),
+        "Operator requires rvalue", "The thing on the right does not evaluate to a value");
+    if (error->has_error())
+        return Value();
 
     Value value;
     switch (op) {
@@ -442,7 +461,7 @@ Value BinaryOpNode::evaluate(CONTEXT) const {
     return Value();
 }
 
-Value BlockNode::evaluate(CONTEXT) const {
+Value BlockNode::evaluate(Scope* scope, Error* error) const {
     Scope* current_scope;
     std::unique_ptr<Scope> owned_scope;
     if (m_mode == Mode::Return) {
@@ -462,7 +481,7 @@ Value BlockNode::evaluate(CONTEXT) const {
     return Value(this, std::move(owned_scope));
 }
 
-void BlockNode::evaluate_in_scope(CONTEXT) const {
+void BlockNode::evaluate_in_scope(Scope* scope, Error* error) const {
     for (const auto& stmt : m_stmts) {
         stmt->evaluate(scope, error);
         if (error->has_error())
@@ -470,12 +489,15 @@ void BlockNode::evaluate_in_scope(CONTEXT) const {
     }
 }
 
-Value BlockCommentNode::evaluate(CONTEXT) const {
+Value BlockCommentNode::evaluate(Scope* scope, Error* error) const {
     return Value();
 }
 
-Value ConditionalNode::evaluate(CONTEXT) const {
-    Value condition_value = EVAL2VAL(*m_condition, Value());
+Value ConditionalNode::evaluate(Scope* scope, Error* error) const {
+    Value condition_value = try_evaluate_to_value(
+        scope, error, *m_condition, m_condition->get_span());
+    if (error->has_error())
+        return Value();
     if (condition_value.kind() != Value::Kind::Boolean) {
         *error = Error(
             m_condition->get_span(),
@@ -495,14 +517,17 @@ Value ConditionalNode::evaluate(CONTEXT) const {
 }
 
 template<Mutability MUT>
-void generic_identifier(CONTEXT, const Token& identifier, GenericResult<MUT, Value> result) {
+void generic_identifier(Scope* scope, Error* error, const Token& identifier, GenericResult<MUT, Value> result) {
     if constexpr (MUT == MUT_MUTABLE)
         scope->set_value(identifier.value(), std::move(*result));
-    else
-        *result = LOOKUP(identifier, (void)0);
+    else {
+        *result = try_lookup(scope, error, identifier);
+        if (error->has_error())
+            return;
+    }
 }
 
-Value IdentifierNode::evaluate(CONTEXT) const {
+Value IdentifierNode::evaluate(Scope* scope, Error* error) const {
     const Value* result = nullptr;
     generic_identifier<MUT_IMMUTABLE>(scope, error, m_tok, &result);
     if (error->has_error())
@@ -512,32 +537,41 @@ Value IdentifierNode::evaluate(CONTEXT) const {
     return mutable_copy;
 }
 
-void IdentifierNode::evaluate_set(CONTEXT, Value value) const {
+void IdentifierNode::evaluate_set(Scope* scope, Error* error, Value value) const {
     generic_identifier<MUT_MUTABLE>(scope, error, m_tok, &value);
 }
 
-Value ListNode::evaluate(CONTEXT) const {
+Value ListNode::evaluate(Scope* scope, Error* error) const {
     std::vector<Value> list;
     for (const auto& item : m_items) {
         if (item->as_block_comment()) continue;
-        Value value = EVAL2VAL(*item, Value());
+        Value value = try_evaluate_to_value(scope, error, *item, item->get_span());
+        if (error->has_error())
+            return Value();
         list.push_back(std::move(value));
     }
 
     return Value(this, std::move(list));
 }
 
-Value ListNode::evaluate(CONTEXT, size_t index) const {
-    return EVAL2VAL(*m_items[index], Value());
+Value ListNode::evaluate(Scope* scope, Error* error, size_t index) const {
+    Value value = try_evaluate_to_value(
+        scope, error, *m_items[index], m_items[index]->get_span());
+    if (error->has_error())
+        return Value();
+    return value;
 }
 
 const BaseNode* ListNode::operator[](size_t index) const {
     return m_items[index].get();
 }
 
-Value UnaryOpNode::evaluate(CONTEXT) const {
+Value UnaryOpNode::evaluate(Scope* scope, Error* error) const {
     DCHECK(m_tok.kind() == TokenKind::Bang);
-    Value value = EVAL2VAL(*m_operand, Value());
+    Value value = try_evaluate_to_value(
+        scope, error, *m_operand, m_operand->get_span());
+    if (error->has_error())
+        return Value();
     if (value.kind() == Value::Kind::Boolean)
         return Value(this, !value.as_boolean());
     *error = Error(get_span(),
@@ -546,7 +580,7 @@ Value UnaryOpNode::evaluate(CONTEXT) const {
     return Value();
 }
 
-void BaseNode::evaluate_set(CONTEXT, Value value) const {
+void BaseNode::evaluate_set(Scope* scope, Error* error, Value value) const {
     ABORT("evaluate_set() cannot is not implemented for this node");
 }
 

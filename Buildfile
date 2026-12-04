@@ -8,7 +8,6 @@ static_library(
         'src/workspace.cc',
         'src/error.cc',
         'src/assertions.cc',
-        'src/commandline.cc',
         'src/lexer.cc',
         'src/parser.cc',
         'src/nodes.cc',

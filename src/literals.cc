@@ -79,49 +79,39 @@ public:
             END,
         };
 
+        static Segment data(Position position, std::string_view text) {
+            return Segment(Kind::DATA, position, text);
+        }
+
+        static Segment interpolated_ident(Position position, std::string_view text) {
+            return Segment(Kind::INTERPOLATED_IDENT, position, text);
+        }
+
+        static Segment interpolated_expr(Position position, std::string_view text) {
+            return Segment(Kind::INTERPOLATED_EXPR, position, text);
+        }
+
+        static Segment end() {
+            return Segment(Kind::END, {}, {});
+        }
+
         Kind kind() const { return m_kind; }
         const std::string_view& string() const { return m_string; }
 
         Span span() const {
             return Span(m_position, Position(nullptr, m_position.lineno(), m_position.column() + m_string.length()));
         }
-        
+
     private:
+        Segment(Kind kind, Position position, std::string_view string)
+            : m_kind(kind),
+            m_position(position),
+            m_string(string)
+        {}
+
         Kind m_kind;
         Position m_position;
         std::string_view m_string;
-        
-        template<Kind KIND>
-        struct Initializer;
-
-#define DEFINE_COMMON_INITIALIZER(Kind)                                                             \
-        template<>                                                                                  \
-        struct Initializer<Kind> {                                                                  \
-            static void initialize(Segment& segment, Position position, std::string_view string) {  \
-                segment.m_position = position;                                                      \
-                segment.m_string = string;                                                          \
-            }                                                                                       \
-        }
-DEFINE_COMMON_INITIALIZER(DATA);
-DEFINE_COMMON_INITIALIZER(INTERPOLATED_IDENT);
-DEFINE_COMMON_INITIALIZER(INTERPOLATED_EXPR);
-#undef DEFINE_COMMON_INITIALIZER
-
-        template<>
-        struct Initializer<END> {
-            static void initialize(Segment& segment) {}
-        };
-
-        Segment(Kind kind) : m_kind(kind) {}
-
-    public:
-
-        template<Kind KIND, typename... Args>
-        static Segment from_kind(Args... args) {
-            Segment result(KIND);
-            Initializer<KIND>::initialize(result, args...);
-            return result;
-        }
     };
 
     struct Iterator final {
@@ -165,7 +155,7 @@ DEFINE_COMMON_INITIALIZER(INTERPOLATED_EXPR);
     }
 
     Iterator end() {
-        return Iterator(Segment::from_kind<Segment::END>(), this);
+        return Iterator(Segment::end(), this);
     }
 
 private:
@@ -194,7 +184,7 @@ private:
         };
 
         if (current_char == literal_end)
-            return  Segment::from_kind<Segment::END>();
+            return  Segment::end();
 
         error_begin = current_char;
 
@@ -204,7 +194,7 @@ private:
         }
 
         if (error->has_error())
-            return Segment::from_kind<Segment::END>();
+            return Segment::end();
         return m_segment;
     }
 
@@ -226,7 +216,7 @@ private:
             c = *(++current_char);
         }
 
-        bind_segment<Segment::DATA>();
+        m_segment = Segment::data(current_position(), current_string());
         return State::Done;
     }
 
@@ -284,7 +274,7 @@ private:
         if (!hexdigit(c, &m_storage)) error_out();
 
         current_char++;
-        bind_segment(std::string_view(&m_storage, 1));
+        m_segment = Segment::data(current_position(), std::string_view(&m_storage, 1));
 
         return State::Done;
 #undef is_end
@@ -301,7 +291,7 @@ private:
         while ((isalnum(c) || c == '_') && current_char < literal_end) {
             c = *(++current_char);
         }
-        bind_segment<Segment::INTERPOLATED_IDENT>();
+        m_segment = Segment::interpolated_ident(current_position(), current_string());
         return State::Done;
     }
 
@@ -320,9 +310,9 @@ private:
         DCHECK(c == '}');
 
         if (simple_identifier)
-            bind_segment<Segment::INTERPOLATED_IDENT>();
+            m_segment = Segment::interpolated_ident(current_position(), current_string());
         else
-            bind_segment<Segment::INTERPOLATED_EXPR>();
+            m_segment = Segment::interpolated_expr(current_position(), current_string());
         current_char++;
         return State::Done;
     }
@@ -337,25 +327,18 @@ private:
         *error = Error(span, message, help);
     }
 
-    template<Segment::Kind KIND>
-    void bind_segment() {
+    std::string_view current_string() {
         size_t length = current_char - segment_begin;
-        std::string_view data(segment_begin, length);
-
-        size_t offset = segment_begin - literal_begin;
-        Position current_position(position.file(), position.lineno(), position.column() + offset);
-
-        m_segment = Segment::from_kind<KIND>(current_position, data);
+        return std::string_view(segment_begin, length);
     }
 
-    void bind_segment(std::string_view data) {
+    Position current_position() {
         size_t offset = segment_begin - literal_begin;
-        Position current_position(position.file(), position.lineno(), position.column() + offset);
+        return Position(position.file(), position.lineno(), position.column() + offset);
 
-        m_segment = Segment::from_kind<Segment::DATA>(current_position, data);
     }
 
-    Segment m_segment = Segment::from_kind<Segment::END>();
+    Segment m_segment = Segment::end();
     Position position;
     Error* error;
 

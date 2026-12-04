@@ -22,29 +22,6 @@
 
 namespace gnarl {
 
-#define ARGCK(name, ...)                                                \
-    do {                                                                \
-        if (!in_range(args.size(), __VA_ARGS__)) {                      \
-            *error = Error(call_span,                                   \
-                           "Wrong number of arguments to " name "()",   \
-                           expected_argcount(name, __VA_ARGS__));       \
-            return Value();                                             \
-        }                                                               \
-    } while (0)
-
-#define NODECK(node, kind, message)         \
-    ({                                      \
-        if (!node->as_##kind()) {           \
-            *error = Error(node, message);  \
-            return Value();                 \
-        }                                   \
-        node->as_##kind();                  \
-    })
-
-#define NON_NESTABLE_BLOCK(name, span, scope, error)            \
-    NonNestableBlockScope _nnb_scope(name, span, scope, error); \
-    if (error->has_error()) return Value()
-
 bool in_range(size_t target, size_t exactly) { return target == exactly; }
 bool in_range(size_t target, size_t min, size_t max) {
     return target >= min && target <= max;
@@ -72,6 +49,17 @@ std::string expected_argcount(const char* name, size_t min, size_t max) {
             + " and "
             + std::string(count2str[max])
             + " arguments";
+}
+
+template <typename ArgList, typename ...Args>
+bool argumentck(std::string name, const ArgList& args, const Span& span, Error* error, Args... range) {
+    if (!in_range(args.size(), range...)) {
+        *error = Error(span,
+                       "Wrong number of arguments to " + name  + "()",
+                       expected_argcount(name.c_str(), range...));
+        return false;
+    }
+    return true;
 }
 
 class NonNestableBlockScope;
@@ -106,7 +94,8 @@ private:
 };
 
 Value builtin_assert(Scope* scope, Error* error, const Span& call_span, const std::vector<Value>& args) {
-    ARGCK("assert", 1, 2);
+    if (!argumentck("assert", args, call_span, error, 1, 2))
+        return Value();
     const Value& condition_value = args[0];
     if (!condition_value.typeck(Value::Kind::Boolean, error))
         return Value();
@@ -193,7 +182,8 @@ void forward_variables_from_list(Scope* dst_scope,
 }
 
 Value builtin_forward_variables_from(Scope* scope, Error* error, const Span& call_span, const std::vector<Value>& args) {
-    ARGCK("forward_variables_from", 2, 3);
+    if (!argumentck("forward_variables_from", args, call_span, error, 2, 3))
+        return Value();
 
     const Value& from_scope_value = args[0];
     if (!from_scope_value.typeck(Value::Kind::Scope, error))
@@ -253,7 +243,8 @@ Value builtin_forward_variables_from(Scope* scope, Error* error, const Span& cal
 
 
 Value builtin_filter_include(Scope* scope, Error* error, const Span& call_span, const std::vector<Value>& args) {
-    ARGCK("filter_include", 2);
+    if (!argumentck("filter_include", args, call_span, error, 2))
+        return Value();
 
     print("TODO: implement filter_include(). Requires pattern egine\n");
 
@@ -325,7 +316,8 @@ Value get_path_info_impl(Scope* scope, std::span<const std::string> paths, PathI
 }
 
 Value builtin_get_path_info(Scope* scope, Error* error, const Span& call_span, const std::vector<Value>& args) {
-    ARGCK("get_path_info", 2);
+    if (!argumentck("get_path_info", args, call_span, error, 2))
+        return Value();
 
     const Value& what_value = args[1];
     if (!what_value.typeck(Value::Kind::String, error))
@@ -372,7 +364,8 @@ Value builtin_get_path_info(Scope* scope, Error* error, const Span& call_span, c
 }
 
 Value builtin_getenv(Scope* scope, Error* error, const Span& call_span, const std::vector<Value>& args) {
-    ARGCK("getenv", 1);
+    if (!argumentck("getenv", args, call_span, error, 1))
+        return Value();
 
     const Value& key_value = args[0];
     if (!key_value.typeck(Value::Kind::String, error))
@@ -389,7 +382,8 @@ Value builtin_getenv(Scope* scope, Error* error, const Span& call_span, const st
 }
 
 Value builtin_import(Scope* scope, Error* error, const Span& call_span, const std::vector<Value>& args) {
-    ARGCK("import", 1);
+    if (!argumentck("import", args, call_span, error, 1))
+        return Value();
 
     const Value& path_value = args[0];
     if (!path_value.typeck(Value::Kind::String, error))
@@ -420,7 +414,8 @@ Value builtin_import(Scope* scope, Error* error, const Span& call_span, const st
 }
 
 Value builtin_len(Scope* scope, Error* error, const Span& call_span, const std::vector<Value>& args) {
-    ARGCK("len", 1);
+    if (!argumentck("len", args, call_span, error, 1))
+        return Value();
 
     const Value& value = args[0];
     switch(value.kind()) {
@@ -493,7 +488,8 @@ Value builtin_not_needed_impl(Error* error,
 }
 
 Value builtin_not_needed(Scope* scope, Error* error, const Span& call_span, const std::vector<Value>& args) {
-    ARGCK("not_needed", 1, 3);
+    if (!argumentck("not_needed", args, call_span, error, 1, 3))
+        return Value();
 
     if (args[0].kind() == Value::Kind::Scope) {
         const Scope& target_scope = args[0].as_scope();
@@ -573,7 +569,8 @@ std::string rebase_path_impl(PathView path, PathView new_base, PathView current_
 }
 
 Value builtin_rebase_path(Scope* scope, Error* error, const Span& call_span, const std::vector<Value>& args) {
-    ARGCK("rebase_path", 1, 3);
+    if (!argumentck("rebase_path", args, call_span, error, 1, 3))
+        return Value();
 
     const Value& input_value = args[0];
     if (input_value.kind() != Value::Kind::List && input_value.kind() != Value::Kind::String) {
@@ -631,7 +628,8 @@ Value builtin_rebase_path(Scope* scope, Error* error, const Span& call_span, con
 }
 
 Value builtin_read_file(Scope* scope, Error* error, const Span& call_span, const std::vector<Value>& args) {
-    ARGCK("read_file", 2);
+    if (!argumentck("read_file", args, call_span, error, 2))
+        return Value();
 
     const Value& filename_value = args[0];
     if (!filename_value.typeck(Value::Kind::String, error))
@@ -663,7 +661,8 @@ Value builtin_read_file(Scope* scope, Error* error, const Span& call_span, const
 }
 
 Value builtin_write_file(Scope* scope, Error* error, const Span& call_span, const std::vector<Value>& args) {
-    ARGCK("write_file", 2, 3);
+    if (!argumentck("write_file", args, call_span, error, 2, 3))
+        return Value();
 
     const Value& filename_value = args[0];
     if (!filename_value.typeck(Value::Kind::String, error))
@@ -723,7 +722,8 @@ Value builtin_write_file(Scope* scope, Error* error, const Span& call_span, cons
 }
 
 Value builtin_path_exists(Scope* scope, Error* error, const Span& call_span, const std::vector<Value>& args) {
-    ARGCK("split_list", 1);
+    if (!argumentck("split_list", args, call_span, error, 1))
+        return Value();
 
     const Value& path_value = args[0];
     if (!path_value.typeck(Value::Kind::String, error))
@@ -742,7 +742,8 @@ Value builtin_path_exists(Scope* scope, Error* error, const Span& call_span, con
 }
 
 Value builtin_split_list(Scope* scope, Error* error, const Span& call_span, const std::vector<Value>& args) {
-    ARGCK("split_list", 2);
+    if (!argumentck("split_list", args, call_span, error, 2))
+        return Value();
 
     const Value& list_value = args[0];
     if (!list_value.typeck(Value::Kind::List, error))
@@ -786,7 +787,8 @@ Value builtin_split_list(Scope* scope, Error* error, const Span& call_span, cons
 }
 
 Value builtin_string_join(Scope* scope, Error* error, const Span& call_span, const std::vector<Value>& args) {
-    ARGCK("string_join", 2);
+    if (!argumentck("string_join", args, call_span, error, 2))
+        return Value();
 
     const Value& delimiter_value = args[0];
     if (!delimiter_value.typeck(Value::Kind::String, error))
@@ -811,7 +813,8 @@ Value builtin_string_join(Scope* scope, Error* error, const Span& call_span, con
 }
 
 Value builtin_string_replace(Scope* scope, Error* error, const Span& call_span, const std::vector<Value>& args) {
-    ARGCK("string_replace", 3, 4);
+    if (!argumentck("string_replace", args, call_span, error, 3, 4))
+        return Value();
 
     const Value& str_value = args[0];
     if (!str_value.typeck(Value::Kind::String, error))
@@ -902,7 +905,8 @@ std::string_view chop_by_delim(std::string_view* string, std::string_view delimi
 }
 
 Value builtin_string_split(Scope* scope, Error* error, const Span& call_span, const std::vector<Value>& args) {
-    ARGCK("string_split", 1, 2);
+    if (!argumentck("string_split", args, call_span, error, 1, 2))
+        return Value();
 
     const Value& string_value = args[0];
     if (!string_value.typeck(Value::Kind::String, error))
@@ -934,7 +938,8 @@ Value builtin_string_split(Scope* scope, Error* error, const Span& call_span, co
 }
 
 Value builtin_defined(Scope* scope, Error* error, const Span& call_span, const ListNode& args) {
-    ARGCK("defined", 1);
+    if (!argumentck("defined", args, call_span, error, 1))
+        return Value();
 
     const BaseNode* node = args[0];
     if (!(node->as_identifier() || node->as_accessor())) {
@@ -974,8 +979,14 @@ Value builtin_foreach(Scope* scope,
                       const Span& call_span,
                       const ListNode& args,
                       const BlockNode& block) {
-    ARGCK("foreach", 2);
-    auto identifier = NODECK(args[0], identifier, "Expected identifier for the loop var");
+    if (!argumentck("foreach", args, call_span, error, 2))
+        return Value();
+
+    if (!args[0]->as_identifier()) {
+        *error = Error(args[0], "Expected identifier for the loop var");
+        return Value();
+    }
+    const IdentifierNode* identifier = args[0]->as_identifier();
 
     Value list_value = args.evaluate(scope, error, 1);
     if (error->has_error())
@@ -998,7 +1009,9 @@ Value builtin_declare_args(Scope* scope,
                            const Span& call_span,
                            const std::vector<Value>& args,
                            const BlockNode& block) {
-    NON_NESTABLE_BLOCK("declare_args", call_span, scope, error);
+    NonNestableBlockScope _nnb_scope("declare_args", call_span, scope, error);
+    if (error->has_error())
+        return Value();
 
     print("TODO: declare args\n");
 
@@ -1012,9 +1025,12 @@ Value builtin_action(Scope* scope,
                      const Span& call_span,
                      const std::vector<Value>& args,
                      const BlockNode& block) {
-    NON_NESTABLE_BLOCK("action", call_span, scope, error);
+    NonNestableBlockScope _nnb_scope("action", call_span, scope, error);
+    if (error->has_error())
+        return Value();
 
-    ARGCK("action", 1);
+    if (!argumentck("action", args, call_span, error, 1))
+        return Value();
 
     const Value& name_value = args[0];
     if (!name_value.typeck(Value::Kind::String, error))
@@ -1031,9 +1047,12 @@ Value builtin_group(Scope* scope,
                     const Span& call_span,
                     const std::vector<Value>& args,
                     const BlockNode& block) {
-    NON_NESTABLE_BLOCK("group", call_span, scope, error);
+    NonNestableBlockScope _nnb_scope("group", call_span, scope, error);
+    if (error->has_error())
+        return Value();
 
-    ARGCK("group", 1);
+    if (!argumentck("group", args, call_span, error, 1))
+        return Value();
 
     const Value& name_value = args[0];
     if (!name_value.typeck(Value::Kind::String, error))
@@ -1050,9 +1069,12 @@ Value builtin_config(Scope* scope,
                      const Span& call_span,
                      const std::vector<Value>& args,
                      const BlockNode& block) {
-    NON_NESTABLE_BLOCK("config", call_span, scope, error);
+    NonNestableBlockScope _nnb_scope("config", call_span, scope, error);
+    if (error->has_error())
+        return Value();
 
-    ARGCK("config", 1);
+    if (!argumentck("config", args, call_span, error, 1))
+        return Value();
 
     const Value& name_value = args[0];
     if (!name_value.typeck(Value::Kind::String, error))
@@ -1069,9 +1091,12 @@ Value builtin_generated_file(Scope* scope,
                              const Span& call_span,
                              const std::vector<Value>& args,
                              const BlockNode& block) {
-    NON_NESTABLE_BLOCK("generated_file", call_span, scope, error);
+    NonNestableBlockScope _nnb_scope("generated_file", call_span, scope, error);
+    if (error->has_error())
+        return Value();
 
-    ARGCK("generated_file", 1);
+    if (!argumentck("generated_file", args, call_span, error, 1))
+        return Value();
 
     const Value& name_value = args[0];
     if (!name_value.typeck(Value::Kind::String, error))
@@ -1088,9 +1113,12 @@ Value builtin_source_set(Scope* scope,
                          const Span& call_span,
                          const std::vector<Value>& args,
                          const BlockNode& block) {
-    NON_NESTABLE_BLOCK("source_set", call_span, scope, error);
+    NonNestableBlockScope _nnb_scope("source_set", call_span, scope, error);
+    if (error->has_error())
+        return Value();
 
-    ARGCK("source_set", 1);
+    if (!argumentck("source_set", args, call_span, error, 1))
+        return Value();
 
     const Value& name_value = args[0];
     if (!name_value.typeck(Value::Kind::String, error))
@@ -1107,9 +1135,12 @@ Value builtin_set_defaults(Scope* scope,
                            const Span& call_span,
                            const std::vector<Value>& args,
                            const BlockNode& block) {
-    NON_NESTABLE_BLOCK("set_defaults", call_span, scope, error);
+    NonNestableBlockScope _nnb_scope("set_defaults", call_span, scope, error);
+    if (error->has_error())
+        return Value();
 
-    ARGCK("set_defaults", 1);
+    if (!argumentck("set_defaults", args, call_span, error, 1))
+        return Value();
 
     const Value& name_value = args[0];
     if (!name_value.typeck(Value::Kind::String, error))
@@ -1126,7 +1157,8 @@ Value builtin_target(Scope* scope,
                      const Span& call_span,
                      const std::vector<Value>& args,
                      const BlockNode& block) {
-    ARGCK("target", 2);
+    if (!argumentck("target", args, call_span, error, 2))
+        return Value();
 
     const Value& target_type_value = args[0];
     if (!target_type_value.typeck(Value::Kind::String, error))
@@ -1149,9 +1181,12 @@ Value builtin_template(Scope* scope,
                        const Span& call_span,
                        const std::vector<Value>& args,
                        const BlockNode& block) {
-    NON_NESTABLE_BLOCK("template", call_span, scope, error);
+    NonNestableBlockScope _nnb_scope("template", call_span, scope, error);
+    if (error->has_error())
+        return Value();
 
-    ARGCK("template", 1);
+    if (!argumentck("template", args, call_span, error, 1))
+        return Value();
 
     const Value& name_value = args[0];
     if (!name_value.typeck(Value::Kind::String, error))
@@ -1174,14 +1209,10 @@ Value builtin_template(Scope* scope,
     return Value();
 }
 
-#define CONTEXT Scope* scope, Error* error, const Span& call
-
-using FlatFunc = Value(CONTEXT, const std::vector<Value>& args);
-using FlatMacro = Value(CONTEXT, const ListNode& args);
-using BlockFunc = Value(CONTEXT, const std::vector<Value>& args, const BlockNode& block);
-using BlockMacro = Value(CONTEXT, const ListNode& args, const BlockNode& block);
-
-#undef CONTEXT
+using FlatFunc = Value(Scope* scope, Error* error, const Span& call, const std::vector<Value>& args);
+using FlatMacro = Value(Scope* scope, Error* error, const Span& call, const ListNode& args);
+using BlockFunc = Value(Scope* scope, Error* error, const Span& call, const std::vector<Value>& args, const BlockNode& block);
+using BlockMacro = Value(Scope* scope, Error* error, const Span& call, const ListNode& args, const BlockNode& block);
 
 struct BuiltinInfo final {
     enum Linkage {
@@ -1266,7 +1297,8 @@ Value FunctionCallNode::evaluate(Scope* scope, Error* error) const {
         DCHECK(args_value.kind() == Value::Kind::List);
         const std::vector<Value>& args = args_value.as_list();
 
-        ARGCK("template invocation", 1);
+        if (!argumentck("template invocation", args, call_span, error, 1))
+            return Value();
 
         if (!args[0].typeck(Value::Kind::String, error))
             return Value();
