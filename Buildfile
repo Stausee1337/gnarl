@@ -1,32 +1,32 @@
 
-includes += ["./src"]
+includes += ["./modules"]
 cflags += ["--gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/13"]
 
 static_library(
     name = 'gnarl_lib',
     sources = [
-        'src/workspace.cc',
-        'src/error.cc',
-        'src/assertions.cc',
-        'src/lexer.cc',
-        'src/parser.cc',
-        'src/nodes.cc',
-        'src/value.cc',
-        'src/scope.cc',
-        'src/evaluate.cc',
-        'src/literals.cc',
-        'src/functions.cc',
-        'src/input_file.cc',
-        'src/format.cc',
-        'src/integer.cc',
-        'src/path_io.cc',
-        'src/template.cc',
+        'modules/gnarl/workspace.cc',
+        'modules/gnarl/error.cc',
+        'modules/gnarl/assertions.cc',
+        'modules/gnarl/lexer.cc',
+        'modules/gnarl/parser.cc',
+        'modules/gnarl/nodes.cc',
+        'modules/gnarl/value.cc',
+        'modules/gnarl/scope.cc',
+        'modules/gnarl/evaluate.cc',
+        'modules/gnarl/literals.cc',
+        'modules/gnarl/functions.cc',
+        'modules/gnarl/input_file.cc',
+        'modules/gnarl/format.cc',
+        'modules/gnarl/integer.cc',
+        'modules/gnarl/path_io.cc',
+        'modules/gnarl/template.cc',
     ],
 )
 
 executable(
     name = 'gnarl',
-    sources = [ 'src/gnarl.cc', 'src/main.cc' ],
+    sources = [ 'modules/gnarl/gnarl.cc', 'modules/gnarl/main.cc' ],
     deps = [ ':gnarl_lib' ],
 )
 

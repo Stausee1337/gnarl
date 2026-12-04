@@ -1,5 +1,5 @@
 
-#include "integer.h"
+#include "gnarl/integer.h"
 
 namespace gnarl {
 

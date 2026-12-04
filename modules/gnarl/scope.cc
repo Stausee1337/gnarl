@@ -1,9 +1,9 @@
 
 #include <algorithm>
 
-#include "scope.h"
-#include "error.h"
-#include "template.h"
+#include "gnarl/scope.h"
+#include "gnarl/error.h"
+#include "gnarl/template.h"
 
 namespace gnarl {
 

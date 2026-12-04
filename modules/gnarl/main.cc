@@ -1,7 +1,7 @@
 #include <filesystem>
 #include <iostream>
 
-#include "gnarl.h"
+#include "gnarl/gnarl.h"
 
 int main() {
     gnarl::Workspace::Options options {

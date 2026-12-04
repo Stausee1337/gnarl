@@ -8,16 +8,16 @@
 #include <unordered_map>
 #include <sys/stat.h>
 
-#include "error.h"
-#include "nodes.h"
-#include "path_io.h"
-#include "value.h"
-#include "scope.h"
-#include "template.h"
-#include "functions.h"
-#include "workspace.h"
-#include "format.h"
-#include "input_file.h"
+#include "gnarl/error.h"
+#include "gnarl/nodes.h"
+#include "gnarl/path_io.h"
+#include "gnarl/value.h"
+#include "gnarl/scope.h"
+#include "gnarl/template.h"
+#include "gnarl/functions.h"
+#include "gnarl/workspace.h"
+#include "gnarl/format.h"
+#include "gnarl/input_file.h"
 
 namespace gnarl {
 

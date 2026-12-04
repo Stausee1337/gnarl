@@ -2,10 +2,10 @@
 #include <algorithm>
 #include <memory>
 
-#include "error.h"
-#include "nodes.h"
-#include "format.h"
-#include "input_file.h"
+#include "gnarl/error.h"
+#include "gnarl/nodes.h"
+#include "gnarl/format.h"
+#include "gnarl/input_file.h"
 
 namespace gnarl {
 

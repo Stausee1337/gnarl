@@ -6,8 +6,8 @@
 #include <map>
 #include <unordered_map>
 
-#include "input_file.h"
-#include "value.h"
+#include "gnarl/input_file.h"
+#include "gnarl/value.h"
 
 namespace gnarl {
 

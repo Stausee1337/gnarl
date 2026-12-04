@@ -2,7 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#include "assertions.h"
+#include "gnarl/assertions.h"
 
 namespace assertions {
 

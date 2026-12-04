@@ -2,7 +2,7 @@
 #ifndef GNARL_GNARL_H_
 #define GNARL_GNARL_H_
 
-#include "workspace.h"
+#include "gnarl/workspace.h"
 
 namespace gnarl {
 

@@ -4,8 +4,8 @@
 
 #include <string>
 #include <unordered_map>
-#include "path_io.h"
-#include "error.h"
+#include "gnarl/path_io.h"
+#include "gnarl/error.h"
 
 namespace gnarl {
 

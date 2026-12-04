@@ -4,9 +4,9 @@
 #include <sstream>
 #include <unistd.h>
 #include <vector>
-#include "assertions.h"
-#include "workspace.h"
-#include "path_io.h"
+#include "gnarl/assertions.h"
+#include "gnarl/workspace.h"
+#include "gnarl/path_io.h"
 
 namespace gnarl {
 

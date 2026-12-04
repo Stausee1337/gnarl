@@ -1,11 +1,11 @@
-#include "gnarl.h"
-#include "error.h"
-#include "workspace.h"
-#include "input_file.h"
-#include "lexer.h"
-#include "parser.h"
-#include "scope.h"
-#include "path_io.h"
+#include "gnarl/gnarl.h"
+#include "gnarl/error.h"
+#include "gnarl/workspace.h"
+#include "gnarl/input_file.h"
+#include "gnarl/lexer.h"
+#include "gnarl/parser.h"
+#include "gnarl/scope.h"
+#include "gnarl/path_io.h"
 #include <memory>
 
 namespace gnarl {

@@ -2,8 +2,8 @@
 #include <memory>
 #include <string>
 
-#include "parser.h"
-#include "assertions.h"
+#include "gnarl/parser.h"
+#include "gnarl/assertions.h"
 
 namespace gnarl {
 

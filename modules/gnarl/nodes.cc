@@ -1,5 +1,5 @@
 
-#include "nodes.h"
+#include "gnarl/nodes.h"
 
 namespace gnarl {
 

@@ -3,7 +3,7 @@
 #define GNARL_FUNCTIONS_H_
 
 #include <vector>
-#include "nodes.h"
+#include "gnarl/nodes.h"
 
 namespace gnarl {
 

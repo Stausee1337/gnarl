@@ -1,10 +1,10 @@
 
 #include <memory>
-#include "scope.h"
-#include "template.h"
-#include "error.h"
-#include "format.h"
-#include "value.h"
+#include "gnarl/scope.h"
+#include "gnarl/template.h"
+#include "gnarl/error.h"
+#include "gnarl/format.h"
+#include "gnarl/value.h"
 
 namespace gnarl {
 

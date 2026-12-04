@@ -1,10 +1,10 @@
 
 #include <iostream>
-#include "scope.h"
-#include "value.h"
-#include "workspace.h"
-#include "lexer.h"
-#include "parser.h"
+#include "gnarl/scope.h"
+#include "gnarl/value.h"
+#include "gnarl/workspace.h"
+#include "gnarl/lexer.h"
+#include "gnarl/parser.h"
 
 namespace gnarl {
 

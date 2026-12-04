@@ -8,9 +8,9 @@
 #include <string>
 #include <vector>
 
-#include "assertions.h"
-#include "lexer.h"
-#include "nodes.h"
+#include "gnarl/assertions.h"
+#include "gnarl/lexer.h"
+#include "gnarl/nodes.h"
 
 namespace gnarl {
 

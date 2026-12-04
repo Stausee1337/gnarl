@@ -4,8 +4,8 @@
 #include <memory>
 #include <vector>
 
-#include "error.h"
-#include "nodes.h"
+#include "gnarl/error.h"
+#include "gnarl/nodes.h"
 
 namespace gnarl {
 struct TokInfo;

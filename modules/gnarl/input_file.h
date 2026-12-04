@@ -3,7 +3,7 @@
 
 #include <string>
 #include <vector>
-#include "path_io.h"
+#include "gnarl/path_io.h"
 
 namespace gnarl {
 

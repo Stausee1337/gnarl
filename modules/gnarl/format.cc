@@ -5,7 +5,7 @@
 #include <variant>
 #include <vector>
 
-#include "format.h"
+#include "gnarl/format.h"
 
 namespace gnarl {
 

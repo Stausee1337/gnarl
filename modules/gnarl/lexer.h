@@ -8,7 +8,7 @@
 #include <string_view>
 #include <vector>
 
-#include "input_file.h"
+#include "gnarl/input_file.h"
 
 namespace gnarl {
 

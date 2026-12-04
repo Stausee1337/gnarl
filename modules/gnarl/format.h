@@ -7,8 +7,8 @@
 #include <stdio.h>
 #include <string>
 
-#include "assertions.h"
-#include "integer.h"
+#include "gnarl/assertions.h"
+#include "gnarl/integer.h"
 
 namespace gnarl {
 
