@@ -157,6 +157,11 @@ std::unique_ptr<BaseNode> Parser::parse_conditional() {
             token, std::move(condition), std::move(if_branch));
 
     if (matches(TokenKind::Else)) {
+        if (is_eof()) {
+            *error = Error(current().span(), "Unexpected end of file in list");
+            return std::unique_ptr<BaseNode>();
+        }
+
         bump();
         std::unique_ptr<BaseNode> else_branch;
 
@@ -215,7 +220,7 @@ std::unique_ptr<BaseNode> Parser::parse_not() {
     if (!rhs) {
         if (error->has_error())
             return std::unique_ptr<BaseNode>();
-        *error = Error(token.position(), "Exepcted right-hand-side for '!'");
+        *error = Error(token.position(), "Expected right-hand-side for '!'");
         return std::unique_ptr<BaseNode>();
     }
 
@@ -416,7 +421,11 @@ const Token& Parser::bump() {
             default:
                 break;
         }
-    } while (current_kind == TokenKind::LineComment || current_kind == TokenKind::SuffixComment);
+    } while (
+        current_kind == TokenKind::LineComment ||
+        current_kind == TokenKind::SuffixComment ||
+        current_kind == TokenKind::BlockComment // FIXME: crashes at block comments in expressions
+    );
 
     return old_token;
 }
@@ -428,7 +437,7 @@ bool Parser::bump_if(TokenKind kind) {
 }
 
 bool Parser::matches(TokenKind kind) {
-    return current().kind() == kind;
+    return !is_eof() && current().kind() == kind;
 }
 
 bool Parser::expect(TokenKind kind, const char* err_msg) {
@@ -440,12 +449,17 @@ bool Parser::expect(TokenKind kind, const char* err_msg) {
 }
 
 std::unique_ptr<BaseNode> Parser::parse(const std::vector<Token>& buffer, Error* error) {
+    if (!buffer.size())
+        return std::make_unique<BlockNode>(BlockNode::Mode::Discard);
+
     Parser p(buffer, error);
     p.bump();
     return p.parse_file();
 }
 
 std::unique_ptr<BaseNode> Parser::parse_expression(const std::vector<Token>& buffer, Error* error) {
+    if (!buffer.size())
+        return std::unique_ptr<BaseNode>();
     Parser p(buffer, error);
     p.bump();
     return p.parse_expression();

@@ -6,6 +6,7 @@
 #include <sstream>
 #include <string.h>
 #include <unordered_map>
+#include <sys/stat.h>
 
 #include "error.h"
 #include "nodes.h"
@@ -16,6 +17,8 @@
 #include "functions.h"
 #include "workspace.h"
 #include "file_scope.h"
+#include "format.h"
+#include "file_manager.h"
 
 namespace gnarl {
 
@@ -248,6 +251,15 @@ Value builtin_forward_variables_from(Scope* scope, Error* error, const Span& cal
     return Value();
 }
 
+
+Value builtin_filter_include(Scope* scope, Error* error, const Span& call_span, const std::vector<Value>& args) {
+    ARGCK("filter_include", 2);
+
+    print("TODO: implement filter_include(). Requires pattern egine\n");
+
+    return Value(nullptr, std::vector<Value>());
+}
+
 enum class PathInfoKind {
     File,
     Name,
@@ -398,6 +410,12 @@ Value builtin_import(Scope* scope, Error* error, const Span& call_span, const st
     };
     import_scope->merge_into(scope, options, call_span, error);
 
+    print("Improted: '{}' has {} templates, now we ('{}') have got {}\n",
+          import_scope->file()->input_file()->path().string(),
+          import_scope->templates().size(),
+          scope->file()->input_file()->path().string(),
+          scope->templates().size());
+
     return Value();
 }
 
@@ -500,7 +518,7 @@ Value builtin_print(Scope* scope, Error* error, const Span& call_span, const std
 
 std::string rebase_path_impl(PathView path, PathView new_base, PathView current_base) {
     Path normalized_path;
-    if (path.is_source_absolute() || path.is_source_absolute())
+    if (path.is_source_absolute() || path.is_absolute())
         normalized_path = normalize(path);
     else {
         Path absolute(current_base);
@@ -511,7 +529,47 @@ std::string rebase_path_impl(PathView path, PathView new_base, PathView current_
     if (new_base.size() == 0)
         return std::string(normalized_path.c_str(), normalized_path.size());
 
-    ABORT("not implemented yet");
+    Path normalized_base = normalize(new_base);
+
+    std::vector<PathParser::Component> path_components;
+    std::vector<PathParser::Component> base_components;
+    PathParser::Component component;
+
+    PathParser path_parser = normalized_path.components();
+    while (path_parser.advance(component))
+        path_components.push_back(component);
+
+    PathParser base_parser = normalized_base.components();
+    while (base_parser.advance(component))
+        base_components.push_back(component);
+
+    // Relative paths cannot cross between different roots, including the
+    // ordinary root ("/") and the source root ("//").
+    if (path_components.empty() || base_components.empty() ||
+        path_components[0].kind != base_components[0].kind) {
+        return std::string(normalized_path.c_str(), normalized_path.size());
+    }
+
+    size_t common = 1;
+    while (common < path_components.size() &&
+           common < base_components.size() &&
+           path_components[common] == base_components[common]) {
+        ++common;
+    }
+
+    std::string result;
+    auto append = [&result](std::string_view value) {
+        if (!result.empty())
+            result.push_back('/');
+        result.append(value);
+    };
+
+    for (size_t i = common; i < base_components.size(); ++i)
+        append("..");
+    for (size_t i = common; i < path_components.size(); ++i)
+        append(path_components[i].data);
+
+    return result.empty() ? "." : result;
 }
 
 Value builtin_rebase_path(Scope* scope, Error* error, const Span& call_span, const std::vector<Value>& args) {
@@ -570,6 +628,117 @@ Value builtin_rebase_path(Scope* scope, Error* error, const Span& call_span, con
         values.push_back(Value(nullptr, rebase_path_impl(path, new_base, current_base_path)));
 
     return Value(nullptr, std::move(values));
+}
+
+Value builtin_read_file(Scope* scope, Error* error, const Span& call_span, const std::vector<Value>& args) {
+    ARGCK("read_file", 2);
+
+    const Value& filename_value = args[0];
+    if (!filename_value.typeck(Value::Kind::String, error))
+        return Value();
+    const std::string& filename = filename_value.as_string();
+
+    const Value& input_conversion_value = args[1];
+    if (!input_conversion_value.typeck(Value::Kind::String, error))
+        return Value();
+    const std::string& input_conversion = input_conversion_value.as_string();
+
+    if (input_conversion != "" && input_conversion != "string") {
+        *error = Error(call_span,
+                       "Unsupported IO conversion",
+                       "I only support \"\" and \"string\"");
+        return Value();
+    }
+
+    Path normalized_filename = normalize(filename);
+
+    std::string contents = read_entire_file(normalized_filename.c_str(), error);
+    if (error->has_error())
+        return Value();
+
+    if (input_conversion == "")
+        return Value();
+
+    return Value(nullptr, std::move(contents));
+}
+
+Value builtin_write_file(Scope* scope, Error* error, const Span& call_span, const std::vector<Value>& args) {
+    ARGCK("write_file", 2, 3);
+
+    const Value& filename_value = args[0];
+    if (!filename_value.typeck(Value::Kind::String, error))
+        return Value();
+    const std::string& filename = filename_value.as_string();
+
+    const Value& data_value = args[1];
+    if (data_value.kind() != Value::Kind::String && data_value.kind() != Value::Kind::List) {
+        *error = Error(call_span,
+                       "write_file requires a string or a list of strings");
+        return Value();
+    }
+
+    std::string_view output_conversion = "";
+    if (args.size() > 2) {
+        const Value& output_conversion_value = args[2];
+        if (!output_conversion_value.typeck(Value::Kind::String, error))
+            return Value();
+        output_conversion = output_conversion_value.as_string();
+
+        if (output_conversion != "" && output_conversion != "string" && output_conversion != "list lines") {
+            *error = Error(call_span,
+                           "Unsupported IO conversion",
+                           "I only support \"\", \"string\" and \"list lines\"");
+            return Value();
+        }
+    }
+
+    if (data_value.kind() == Value::Kind::List && output_conversion == "string") {
+        *error = Error(call_span,
+                       "write_file requires a string or a list of strings",
+                       "If you want to write a list of strings, you mustn't specify the \"string\" conversion");
+        return Value();
+    } else if (data_value.kind() == Value::Kind::String && output_conversion == "list lines") {
+        *error = Error(call_span,
+                       "write_file requires a string or a list of strings",
+                       "If you want to write a string, you must specify the \"string\" conversion");
+        return Value();
+    }
+
+    std::string data;
+    if (data_value.kind() == Value::Kind::List) {
+        const std::vector<Value>& list = data_value.as_list();
+        for (const auto& v : list) {
+            if (!v.typeck(Value::Kind::String, error))
+                return Value();
+            data += v.as_string();
+            data.push_back('\n');
+        }
+    } else
+        data = data_value.as_string();
+
+    Path normalized_filename = normalize(filename);
+
+    write_file(normalized_filename.c_str(), data, error);
+    return Value();
+}
+
+Value builtin_path_exists(Scope* scope, Error* error, const Span& call_span, const std::vector<Value>& args) {
+    ARGCK("split_list", 1);
+
+    const Value& path_value = args[0];
+    if (!path_value.typeck(Value::Kind::String, error))
+        return Value();
+    const std::string& path = path_value.as_string();
+
+    const FileScope* file = scope->file();
+    const Path& current_dir = file->input_file()->path();
+
+    Path resolved_path = resolve_unique(path, current_dir);
+
+    struct stat info;
+    bool exists = stat(resolved_path.c_str(), &info) == 0 && S_ISDIR(info.st_mode);
+
+    return Value(nullptr, exists);
 }
 
 Value builtin_split_list(Scope* scope, Error* error, const Span& call_span, const std::vector<Value>& args) {
@@ -831,8 +1000,147 @@ Value builtin_declare_args(Scope* scope,
                            const BlockNode& block) {
     NON_NESTABLE_BLOCK("declare_args", call_span, scope, error);
 
+    print("TODO: declare args\n");
+
     // TODO: actually declare the args
     block.evaluate(scope, error);
+    return Value();
+}
+
+Value builtin_action(Scope* scope,
+                     Error* error,
+                     const Span& call_span,
+                     const std::vector<Value>& args,
+                     const BlockNode& block) {
+    NON_NESTABLE_BLOCK("action", call_span, scope, error);
+
+    ARGCK("action", 1);
+
+    const Value& name_value = args[0];
+    if (!name_value.typeck(Value::Kind::String, error))
+        return Value();
+    const std::string& name = name_value.as_string();
+
+    print("TODO: action block: {}\n", name.c_str());
+
+    return Value();
+}
+
+Value builtin_group(Scope* scope,
+                    Error* error,
+                    const Span& call_span,
+                    const std::vector<Value>& args,
+                    const BlockNode& block) {
+    NON_NESTABLE_BLOCK("group", call_span, scope, error);
+
+    ARGCK("group", 1);
+
+    const Value& name_value = args[0];
+    if (!name_value.typeck(Value::Kind::String, error))
+        return Value();
+    const std::string& name = name_value.as_string();
+
+    print("TODO: group block: {}\n", name.c_str());
+
+    return Value();
+}
+
+Value builtin_config(Scope* scope,
+                     Error* error,
+                     const Span& call_span,
+                     const std::vector<Value>& args,
+                     const BlockNode& block) {
+    NON_NESTABLE_BLOCK("config", call_span, scope, error);
+
+    ARGCK("config", 1);
+
+    const Value& name_value = args[0];
+    if (!name_value.typeck(Value::Kind::String, error))
+        return Value();
+    const std::string& name = name_value.as_string();
+
+    print("TODO: config block: {}\n", name.c_str());
+
+    return Value();
+}
+
+Value builtin_generated_file(Scope* scope,
+                             Error* error,
+                             const Span& call_span,
+                             const std::vector<Value>& args,
+                             const BlockNode& block) {
+    NON_NESTABLE_BLOCK("generated_file", call_span, scope, error);
+
+    ARGCK("generated_file", 1);
+
+    const Value& name_value = args[0];
+    if (!name_value.typeck(Value::Kind::String, error))
+        return Value();
+    const std::string& name = name_value.as_string();
+
+    print("TODO: generated_file block: {}\n", name.c_str());
+
+    return Value();
+}
+
+Value builtin_source_set(Scope* scope,
+                         Error* error,
+                         const Span& call_span,
+                         const std::vector<Value>& args,
+                         const BlockNode& block) {
+    NON_NESTABLE_BLOCK("source_set", call_span, scope, error);
+
+    ARGCK("source_set", 1);
+
+    const Value& name_value = args[0];
+    if (!name_value.typeck(Value::Kind::String, error))
+        return Value();
+    const std::string& name = name_value.as_string();
+
+    print("TODO: source_set block: {}\n", name.c_str());
+
+    return Value();
+}
+
+Value builtin_set_defaults(Scope* scope,
+                           Error* error,
+                           const Span& call_span,
+                           const std::vector<Value>& args,
+                           const BlockNode& block) {
+    NON_NESTABLE_BLOCK("set_defaults", call_span, scope, error);
+
+    ARGCK("set_defaults", 1);
+
+    const Value& name_value = args[0];
+    if (!name_value.typeck(Value::Kind::String, error))
+        return Value();
+    const std::string& name = name_value.as_string();
+
+    print("TODO: set_defaults block: {}\n", name.c_str());
+
+    return Value();
+}
+
+Value builtin_target(Scope* scope,
+                     Error* error,
+                     const Span& call_span,
+                     const std::vector<Value>& args,
+                     const BlockNode& block) {
+    ARGCK("target", 2);
+
+    const Value& target_type_value = args[0];
+    if (!target_type_value.typeck(Value::Kind::String, error))
+        return Value();
+    const std::string& target_type = target_type_value.as_string();
+
+    const Value& target_name_value = args[0];
+    if (!target_name_value.typeck(Value::Kind::String, error))
+        return Value();
+    const std::string& target_name = target_name_value.as_string();
+
+
+    print("TODO: execute target type {} with {}\n", target_type, target_name);
+
     return Value();
 }
 
@@ -860,6 +1168,7 @@ Value builtin_template(Scope* scope,
     }
 
     std::unique_ptr<Template> templ = std::make_unique<Template>(name, scope, call_span, &block);
+    print("Added Template: {}\n", templ->name());
     scope->add_template(std::move(templ));
 
     return Value();
@@ -929,9 +1238,42 @@ const BuiltinInfo* lookup_builtin(const std::string_view& name) {
 }
 
 Value FunctionCallNode::evaluate(Scope* scope, Error* error) const {
+    Span call_span = get_span();
+
     const BuiltinInfo* builtin = lookup_builtin(m_function.value());
     if (!builtin) {
-        *error = Error(m_function.span(), "Unknown function");
+        const Template* tmpl = scope->get_template(m_function.value());
+        if (!tmpl) {
+            print("Templates: {}\n", scope->templates().size());
+            for (const auto& [name, info] : scope->templates()) {
+                print("Template: {}\n", name);
+            }
+            *error = Error(m_function.span(), "Unknown function");
+            return Value();
+        }
+        if (!m_block) {
+            *error = Error(m_block->get_span(),
+                           "Unexpected '{'",
+                           "This function call doesn't take a {} block following it, and you\n"
+                           "can't have a block that's not connected to something like an if\n"
+                           "statement or a target declaration");
+            error->append_span(m_function.span());
+            return Value();
+        }
+        Value args_value = m_args->evaluate(scope, error);
+        if (error->has_error())
+            return Value();
+        DCHECK(args_value.kind() == Value::Kind::List);
+        const std::vector<Value>& args = args_value.as_list();
+
+        ARGCK("template invocation", 1);
+
+        if (!args[0].typeck(Value::Kind::String, error))
+            return Value();
+
+        const std::string& target_name = args[0].as_string();
+
+        tmpl->invoke(scope, m_block.get(), target_name, Span(m_function.position(), m_block->end().position()), error);
         return Value();
     }
 
@@ -950,7 +1292,6 @@ Value FunctionCallNode::evaluate(Scope* scope, Error* error) const {
         return Value();
     }
 
-    Span call_span = get_span();
 
 #define MK_FLAT_OR_BLOCK_CALL(func_or_macro)                                                \
     if (builtin->is_block())                                                                \

@@ -16,10 +16,10 @@ class PathParser {
 public:
     struct Component {
         enum Kind {
-            NORMAL,
-            ROOT_DIR,
-            SOURCE_DIR,
-            PARENT_DIR,
+            NORMAL,     // e.g. "foo"
+            ROOT_DIR,   // "/"
+            SOURCE_DIR, // "//"
+            PARENT_DIR, // ".."
         };
 
         Component() = default;

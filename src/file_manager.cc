@@ -30,6 +30,26 @@ failure:
     return std::string();
 }
 
+void write_file(const char* filename, std::string_view data, Error* error) {
+    FILE* file = fopen(filename, "w");
+    if (file == NULL) {
+        *error = Error("Could not write file: " + std::string(filename) + ": " + std::string(strerror(errno)));
+        return;
+    }
+
+    size_t written = fwrite(data.data(), 1, data.size(), file);
+    if (written != data.size()) {
+        *error = Error("Could not write file: " + std::string(filename) + ": " + std::string(strerror(errno)));
+        fclose(file);
+        return;
+    }
+
+    if (fclose(file) != 0) {
+        *error = Error("Could not write file: " + std::string(filename) + ": " + std::string(strerror(errno)));
+        return;
+    }
+}
+
 const InputFile* FileManager::load_file(PathView path, Error* error) {
     std::string data = read_entire_file(normalize(path).c_str(), error);
     if (error->has_error())

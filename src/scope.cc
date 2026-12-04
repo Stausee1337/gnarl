@@ -169,7 +169,7 @@ void Scope::merge_into(Scope* scope, MergeOptions options, const Span& error_spa
             }
         }
 
-        scope->m_templates.insert(std::pair(std::string_view(p.second->name()), p.second));
+        scope->m_templates.insert(std::pair(std::string_view(p.first), p.second));
     }
 }
 
@@ -192,13 +192,16 @@ std::unique_ptr<Scope> Scope::make_closure() const {
 
 const Template* Scope::get_template(std::string_view name) const {
     TemplateMap::const_iterator iter = m_templates.find(name);
-    if (iter == m_templates.end())
-        return nullptr;
-    return iter->second;
+    if (iter != m_templates.end())
+        return iter->second;
+    if (parent())
+        return parent()->get_template(name);
+    return nullptr;
 }
 
 void Scope::add_template(std::unique_ptr<Template> templ) {
-    m_templates.insert(std::pair(templ->name(), templ.release()));
+    const Template* ptr = templ.release();
+    m_templates.insert(std::pair(std::string_view(ptr->name().data(), ptr->name().size()), ptr));
 }
 
 void Scope::add_attribute(const Scope::AttributeKey<>* key) {

@@ -40,11 +40,11 @@ Functions:
  _ write_file (TODO: PathIO, Value Conversion)
  X defined
  X foreach
- _ config
- _ executable (target)
- _ declare_args
- _ shared_library (target)
- _ source_set (target)
- _ static_library (target)
+ _ config (BuildItem)
+ X declare_args
+ _ executable (target, BuildItem)
+ _ shared_library (target, BuildItem)
+ _ source_set (target, BuildItem)
+ _ static_library (target, BuildItem)
  _ target
  X template

@@ -9,6 +9,6 @@ rule ar
   description = AR $out
 
 rule link
-  command = $ld $ldflags -o $out -Wl,--start-group $in $libs -Wl,--end-group $solibs
+  command = $ld $cflags $ldflags -o $out -Wl,--start-group $in $libs -Wl,--end-group $solibs
   description = LINK $out
 

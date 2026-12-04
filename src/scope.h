@@ -55,6 +55,9 @@ public:
 
     const Template* get_template(std::string_view name) const;
     void add_template(std::unique_ptr<Template> templ);
+    std::unordered_map<std::string_view, const Template*> templates() const {
+        return m_templates;
+    }
 
     void add_attribute(const AttributeKey<>* key);
 

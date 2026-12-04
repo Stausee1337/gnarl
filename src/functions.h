@@ -19,6 +19,7 @@ namespace gnarl {
 #define BUILTIN_LIST(LFF, LFM, LBF, LBM)    \
     LFF(assert)                             \
     LFF(forward_variables_from)             \
+    LFF(filter_include)                     \
     LFF(get_path_info)                      \
     LFF(getenv)                             \
     LFF(import)                             \
@@ -26,13 +27,23 @@ namespace gnarl {
     LFF(not_needed)                         \
     LFF(print)                              \
     LFF(rebase_path)                        \
+    LFF(read_file)                          \
+    LFF(write_file)                         \
     LFF(split_list)                         \
     LFF(string_join)                        \
     LFF(string_replace)                     \
     LFF(string_split)                       \
+    LFF(path_exists)                        \
     LFM(defined)                            \
     LBM(foreach)                            \
+    LBF(action)                             \
+    LBF(config)                             \
     LBF(declare_args)                       \
+    LBF(group)                              \
+    LBF(source_set)                         \
+    LBF(set_defaults)                       \
+    LBF(target)                             \
+    LBF(generated_file)                     \
     LBF(template)
 
 #define CONTEXT Scope* scope, Error* error, const Span& call

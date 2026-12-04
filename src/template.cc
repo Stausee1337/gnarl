@@ -1,18 +1,33 @@
 
+#include <memory>
 #include "scope.h"
 #include "template.h"
+#include "error.h"
+#include "format.h"
+#include "value.h"
 
 namespace gnarl {
 
 Template::Template(std::string name, Scope* scope, Span span, const BlockNode* block) 
-    : m_name(name), m_span(span), m_block(block) {
+    : m_name(name), m_span(span) {
+    m_block = block;
     m_closure_scope = scope->make_closure();
 }
 
-void Template::invoke(Scope* scope, const BlockNode* block, const Span& span, Error* error) const {
+void Template::invoke(Scope* scope, const BlockNode* block, std::string target_name, const Span& span, Error* error) const {
+    printf("Template::invoke: %p, %p\n", this, m_block);
     // TODO: call tracing
+    std::unique_ptr<Scope> invoker_scope = std::make_unique<Scope>(scope);
+    block->evaluate_in_scope(invoker_scope.get(), error);
+    if (error->has_error())
+        return;
+
+    std::unique_ptr<Scope> owned_scope = std::make_unique<Scope>(m_closure_scope.get());
+    owned_scope->set_value("target_name", Value(nullptr, std::move(target_name)));
+    owned_scope->set_value("invoker", Value(block, std::move(invoker_scope)));
+    m_block->evaluate_in_scope(owned_scope.get(), error);
     
-    ABORT("not yet implemented");
+    print("TODO: save gnerated template scope Temlate: {}, Target: {}\n", m_name, owned_scope->get_value("target_name")->as_string());
 }
 
 }

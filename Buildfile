@@ -1,5 +1,6 @@
 
 includes += ["./src"]
+cflags += ["--gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/13"]
 
 static_library(
     name = 'gnarl_lib',

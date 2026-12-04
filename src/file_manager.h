@@ -11,6 +11,9 @@ namespace gnarl {
 
 class Error;
 
+std::string read_entire_file(const char* filename, Error* error);
+void write_file(const char* filename, std::string_view data, Error* error);
+
 class FileManager final {
 public:
     FileManager() = default;

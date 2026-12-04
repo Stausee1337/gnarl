@@ -82,7 +82,7 @@ def executable(context, *, name, sources=[], deps=[], cflags=[]):
 
     context.define_target(
         T_EXECUTABLE, name, sources, deps,
-        env={'cflags': cflags}
+        env={'cflags': cflags + context['cflags']}
     )
 
 class Target:
@@ -149,7 +149,7 @@ class Context(dict):
                     target.output_name(),
                     objfiles,
                     [t.output_name() for t in target.deps],
-                    {'libflags': self.libflags}
+                    {'libflags': self.libflags, 'cflags': self.cflags}
                 )
             elif target.kind == T_SHARED_LIB or target.kind == T_EXECUTABLE:
                 builder.link(
@@ -157,7 +157,7 @@ class Context(dict):
                     objfiles,
                     [t.output_name() for t in target.deps if t.kind == T_STATIC_LIB],
                     [t.output_name() for t in target.deps if t.kind == T_SHARED_LIB],
-                    {'ldflags': self.ldflags}
+                    {'ldflags': self.ldflags, 'cflags': self.cflags}
                 )
         return builder.stmts
 
@@ -311,6 +311,7 @@ def setup_context(context, options):
     context["output_dir"] = output_dir
 
     context["includes"] = []
+    context["cflags"] = []
 
     cxx = context["cxx"] = os.environ.get("CXX", "clang++")
     context["ld"] = cxx

@@ -3,11 +3,13 @@
 #include <type_traits>
 
 #include "error.h"
+#include "format.h"
 #include "nodes.h"
 #include "token.h"
 #include "value.h"
 #include "scope.h"
 #include "assertions.h"
+#include "input_file.h"
 
 namespace gnarl {
 
@@ -501,7 +503,7 @@ void generic_identifier(CONTEXT, const Token& identifier, GenericResult<MUT, Val
 }
 
 Value IdentifierNode::evaluate(CONTEXT) const {
-    const Value* result;
+    const Value* result = nullptr;
     generic_identifier<MUT_IMMUTABLE>(scope, error, m_tok, &result);
     if (error->has_error())
         return Value();

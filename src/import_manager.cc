@@ -35,7 +35,7 @@ const Scope* ImportManager::import_from(PathView path,
     if (error->has_error())
         return nullptr;
 
-    std::unique_ptr<BaseNode> expr = Parser::parse(token_buffer, error);
+    BaseNode* expr = Parser::parse(token_buffer, error).release();
     if (error->has_error())
         return nullptr;
 

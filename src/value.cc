@@ -5,6 +5,7 @@
 #include "error.h"
 #include "value.h"
 #include "scope.h"
+#include "assertions.h"
 
 namespace gnarl {
 
@@ -50,6 +51,7 @@ bool Value::operator==(const Value& other) const {
         case Kind::Scope:
             return m_scope->equals_current_values(other.as_scope());
     }
+    ABORT("unreachable");
 }
 
 bool Value::typeck(Kind kind, Error* error, Span span) const {
@@ -211,6 +213,7 @@ std::string Value::display(uint level) const {
         case Kind::Scope:
             return recursive_display(*m_scope.get(), level);
     }
+    ABORT("unreachable");
 }
 
 std::string Value::stringify() const {
@@ -238,6 +241,7 @@ const char* Value::type_name(Kind kind) {
         case Kind::Scope:
             return "scope";
     }
+    ABORT("unreachable");
 }
 
 }

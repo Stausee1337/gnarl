@@ -18,8 +18,9 @@ public:
 
     const std::string& name() const { return m_name; }
     const Span& span() const { return m_span; }
+    const BlockNode* block() const { return m_block; }
 
-    void invoke(Scope* scope, const BlockNode* block, const Span& span, Error* error) const;
+    void invoke(Scope* scope, const BlockNode* block, std::string target_name, const Span& span, Error* error) const;
 
 private:
     std::string m_name;
