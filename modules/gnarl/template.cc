@@ -27,8 +27,6 @@ void Template::invoke(Scope* scope, const BlockNode* block, std::string target_n
     owned_scope->set_value("target_name", Value(nullptr, std::move(target_name)));
     owned_scope->set_value("invoker", Value(block, std::move(invoker_scope)));
     m_block->evaluate_in_scope(owned_scope.get(), error);
-    
-    print("TODO: save gnerated template scope Temlate: {}, Target: {}\n", m_name, owned_scope->get_value("target_name")->as_string());
 }
 
 }

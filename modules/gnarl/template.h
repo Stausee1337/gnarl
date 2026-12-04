@@ -4,13 +4,13 @@
 
 #include <string>
 #include <memory>
+
+#include "gnarl/error.h"
 #include "gnarl/lexer.h"
+#include "gnarl/nodes.h"
+#include "gnarl/scope.h"
 
 namespace gnarl {
-
-class Scope;
-class BlockNode;
-class Error;
 
 class Template final {
 public:

@@ -32,7 +32,7 @@ static_library(
 
 executable(
     name = 'gnarl',
-    sources = [ 'modules/gnarl/gnarl.cc', 'modules/gnarl/main.cc' ],
+    sources = [ 'modules/gnarl/gnarl.cc' ],
     deps = [ ':gnarl_lib', ':basic' ],
 )
 

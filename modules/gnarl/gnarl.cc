@@ -1,4 +1,6 @@
-#include "gnarl/gnarl.h"
+#include <memory>
+#include <filesystem>
+
 #include "gnarl/error.h"
 #include "gnarl/workspace.h"
 #include "gnarl/input_file.h"
@@ -6,9 +8,13 @@
 #include "gnarl/parser.h"
 #include "gnarl/scope.h"
 #include "gnarl/path_io.h"
-#include <memory>
 
 namespace gnarl {
+
+enum class ExitCode : int {
+    Success,
+    Failure,
+};
 
 std::unique_ptr<Scope> do_run_file(Workspace* workspace, const InputFile* file, Error* error) {
     std::vector<Token> token_buffer = Lexer::lex_to_buffer(file, error);
@@ -52,4 +58,20 @@ void run_gnarl(Workspace* workspace, ExitCode* exit_code) {
 }
 
 }
+
+int main() {
+    gnarl::Workspace::Options options {
+        .source_dir = std::filesystem::current_path(),
+    };
+    gnarl::Workspace workspace(options);
+
+    gnarl::ExitCode code;
+    {
+        gnarl::Workspace::Context ctx(&workspace);
+        gnarl::run_gnarl(&workspace, &code);
+    }
+
+    return static_cast<int>(code);
+}
+
 
