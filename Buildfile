@@ -24,7 +24,7 @@ static_library(
         'modules/gnarl/evaluate.cc',
         'modules/gnarl/literals.cc',
         'modules/gnarl/functions.cc',
-        'modules/gnarl/input_file.cc',
+        'modules/gnarl/source_file.cc',
         'modules/gnarl/path_io.cc',
         'modules/gnarl/template.cc',
     ],

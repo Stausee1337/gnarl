@@ -17,7 +17,7 @@
 #include "gnarl/template.h"
 #include "gnarl/functions.h"
 #include "gnarl/workspace.h"
-#include "gnarl/input_file.h"
+#include "gnarl/source_file.h"
 
 namespace gnarl {
 

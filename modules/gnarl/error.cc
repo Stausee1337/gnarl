@@ -5,7 +5,7 @@
 #include "basic/format.h"
 #include "gnarl/error.h"
 #include "gnarl/nodes.h"
-#include "gnarl/input_file.h"
+#include "gnarl/source_file.h"
 
 namespace gnarl {
 
@@ -35,7 +35,7 @@ Error::Error(const Error& other) {
 void Error::print_to_stdout() const {
     DCHECK(has_error());
 
-    const InputFile* file = position().file();
+    const SourceFile* file = position().file();
 
     if (file == nullptr) {
         print("ERROR: {}\n", message());

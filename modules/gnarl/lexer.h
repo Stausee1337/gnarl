@@ -8,7 +8,7 @@
 #include <string_view>
 #include <vector>
 
-#include "gnarl/input_file.h"
+#include "gnarl/source_file.h"
 
 namespace gnarl {
 
@@ -18,13 +18,13 @@ struct Position final {
 
     Position() = default;
 
-    Position(const InputFile* file, uint32_t lineno, uint32_t column)
+    Position(const SourceFile* file, uint32_t lineno, uint32_t column)
         : m_file(file),
         m_lineno(lineno),
         m_column(column)
     {}
 
-    const InputFile* file() const {
+    const SourceFile* file() const {
         return m_file;
     }
 
@@ -37,7 +37,7 @@ struct Position final {
     }
 
 private:
-    const InputFile* m_file = nullptr;
+    const SourceFile* m_file = nullptr;
     uint32_t m_lineno;
     uint32_t m_column;
 };
@@ -53,7 +53,7 @@ struct Span final {
         m_end_column(end.column())
     {}
 
-    const InputFile* file() const {
+    const SourceFile* file() const {
         return m_file;
     }
 
@@ -66,7 +66,7 @@ struct Span final {
     }
 
 private:
-    const InputFile* m_file = nullptr;
+    const SourceFile* m_file = nullptr;
     uint32_t m_start_lineno;
     uint32_t m_start_column;
 
@@ -154,15 +154,15 @@ private:
 
 class Lexer final {
 public:
-    static std::vector<Token> lex_to_buffer(const InputFile* input_file, Error* error);
+    static std::vector<Token> lex_to_buffer(const SourceFile* source_file, Error* error);
 
     static std::vector<Token> sublex_to_buffer(const Position& start, std::string_view data, Error* error);
 
 private:
-    Lexer(const InputFile* input_file, Error* error)
+    Lexer(const SourceFile* source_file, Error* error)
         : error(error),
-        source(input_file->source()), 
-        input_file(input_file)
+        source(source_file->source()), 
+        source_file(source_file)
     {}
 
     void lex(std::vector<Token>& buffer);
@@ -199,7 +199,7 @@ private:
 
     Error* error;
     std::string_view source;
-    const InputFile* input_file;
+    const SourceFile* source_file;
 
     std::optional<Token> previous;
 };

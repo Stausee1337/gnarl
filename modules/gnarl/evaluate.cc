@@ -8,7 +8,7 @@
 #include "gnarl/nodes.h"
 #include "gnarl/value.h"
 #include "gnarl/scope.h"
-#include "gnarl/input_file.h"
+#include "gnarl/source_file.h"
 
 namespace gnarl {
 

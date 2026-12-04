@@ -9,17 +9,17 @@ namespace gnarl {
 
 class Error;
 
-class InputFile final {
+class SourceFile final {
 public:
-    InputFile(Path path, std::string source);
+    SourceFile(Path path, std::string source);
 
-    InputFile(const InputFile&) = delete;
-    const InputFile& operator=(const InputFile&) = delete;
+    SourceFile(const SourceFile&) = delete;
+    const SourceFile& operator=(const SourceFile&) = delete;
 
-    InputFile(InputFile&&) = default;
-    InputFile& operator=(InputFile&&) = default;
+    SourceFile(SourceFile&&) = default;
+    SourceFile& operator=(SourceFile&&) = default;
 
-    static const InputFile* load(PathView path, Error* error);
+    static const SourceFile* load(PathView path, Error* error);
 
     bool is_empty() const {
         return m_source.empty();

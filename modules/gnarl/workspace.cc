@@ -40,8 +40,8 @@ const Scope* Workspace::import_from(PathView path,
                                     const Span& value_span,
                                     const Span& call_span,
                                     Error* error) {
-    const InputFile* input_file = scope->file();
-    PathView current_dir = input_file->path().parent();
+    const SourceFile* source_file = scope->file();
+    PathView current_dir = source_file->path().parent();
     Path file_path = resolve_unique(path, current_dir);
 
     ImportCache::const_iterator entry = m_import_cache.find(file_path);
@@ -50,7 +50,7 @@ const Scope* Workspace::import_from(PathView path,
 
     std::cout << file_path.string() << "\n";
 
-    const InputFile* import_file = InputFile::load(file_path, error);
+    const SourceFile* import_file = SourceFile::load(file_path, error);
     if (error->has_error())
         return nullptr;
 

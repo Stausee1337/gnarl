@@ -7,7 +7,7 @@
 
 namespace gnarl {
 
-Scope::Scope(const Scope* globals, const InputFile* file)
+Scope::Scope(const Scope* globals, const SourceFile* file)
     : m_file(file),
     m_const_parent(globals)
 { }

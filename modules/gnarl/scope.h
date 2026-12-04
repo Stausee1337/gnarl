@@ -6,7 +6,7 @@
 #include <map>
 #include <unordered_map>
 
-#include "gnarl/input_file.h"
+#include "gnarl/source_file.h"
 #include "gnarl/value.h"
 
 namespace gnarl {
@@ -28,7 +28,7 @@ public:
         std::vector<std::string> exclude_list{};
     };
 
-    Scope(const Scope* globals, const InputFile* file);
+    Scope(const Scope* globals, const SourceFile* file);
 
     Scope(Scope* parent);
     Scope(const Scope* parent);
@@ -75,7 +75,7 @@ public:
 
     bool query_attribute(const AttributeKey<>* key) const;
 
-    const InputFile* file() const { return m_file; }
+    const SourceFile* file() const { return m_file; }
 
 private:
     void delete_attribute(uintptr_t key);
@@ -91,7 +91,7 @@ private:
     };
     using ValueInfoMap = std::map<std::string_view, ValueInfo>;
 
-    const InputFile* m_file = nullptr;
+    const SourceFile* m_file = nullptr;
 
     Scope* m_mutable_parent = nullptr;
     const Scope* m_const_parent = nullptr;

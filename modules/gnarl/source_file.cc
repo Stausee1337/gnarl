@@ -1,24 +1,24 @@
 
 #include "basic/assertions.h"
-#include "gnarl/input_file.h"
+#include "gnarl/source_file.h"
 #include "gnarl/error.h"
 
 namespace gnarl {
 
-InputFile::InputFile(Path path, std::string source)
+SourceFile::SourceFile(Path path, std::string source)
     : m_path(path),
     m_source(source) {
     analyze_lines();
 }
 
-const InputFile* InputFile::load(PathView path, Error* error) {
+const SourceFile* SourceFile::load(PathView path, Error* error) {
     std::string data = read_entire_file(normalize(path).c_str(), error);
     if (error->has_error())
         return nullptr;
-    return new InputFile(Path(path), data);
+    return new SourceFile(Path(path), data);
 }
 
-std::string_view InputFile::get_line(size_t lineno) const {
+std::string_view SourceFile::get_line(size_t lineno) const {
     DCHECK(lineno > 0 && lineno <= m_lines.size());
     size_t offset = m_lines[lineno - 1];
     size_t length;
@@ -41,7 +41,7 @@ std::string_view InputFile::get_line(size_t lineno) const {
     return view;
 }
 
-void InputFile::analyze_lines() {
+void SourceFile::analyze_lines() {
     DCHECK(m_lines.size() == 0);
     m_lines.push_back(0);
 
