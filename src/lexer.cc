@@ -59,6 +59,8 @@ Token Lexer::lex_one_token() {
 }
 
 Token Lexer::lex_comment() {
+    size_t save_bol = bol;
+
     bump();
     char c = current();
     while (c != '\n' && c != '\r' && !is_eof()) {
@@ -80,6 +82,7 @@ Token Lexer::lex_comment() {
                 bump();
             lineno++;
             bol = position() + 1;
+            column_offset = 0;
             bump();
         }
 
@@ -93,7 +96,10 @@ Token Lexer::lex_comment() {
         }
     }
 
-    return make_token(kind);
+    DCHECK(tok_start >= save_bol);
+    std::string_view data(source.data() + tok_start, position() - tok_start);
+    Position token_start(input_file, lineno, (tok_start - save_bol) + 1);
+    return Token(kind, data, token_start);
 }
 
 Token Lexer::lex_identifier_or_keyword() {
@@ -246,6 +252,7 @@ Token Lexer::lex_number_literal() {
 }
 
 Token Lexer::make_token(TokenKind kind) const {
+    DCHECK(tok_start >= bol);
     std::string_view data(source.data() + tok_start, position() - tok_start);
     Position token_start(input_file, lineno, (tok_start - bol) + 1);
     return Token(kind, data, token_start);
@@ -281,6 +288,7 @@ void Lexer::eat_whitespace() {
                 bump();
             lineno++;
             bol = position() + 1;
+            column_offset = 0;
         }
         bump();
         c = current();
@@ -324,9 +332,8 @@ std::vector<Token> Lexer::sublex_to_buffer(const Position& start, std::string_vi
     Lexer lexer(start.file(), error);
     lexer.source = data;
     lexer.lineno = start.lineno();
-    lexer.bol    = -start.column(); // FIXME: very hacky hack 
-                                    // (a better way might be to find the offset 
-                                    // of data within the full source file string)
+    DCHECK(start.column() > 0);
+    lexer.column_offset = start.column() - 1;
 
     lexer.lex(buffer);
     DCHECK(lexer.lineno == start.lineno());

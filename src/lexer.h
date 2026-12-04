@@ -39,7 +39,7 @@ private:
 
     Token make_token(TokenKind kind) const;
 
-    uint32_t column() const { return (position() - bol) + 1; }
+    uint32_t column() const { return column_offset + (position() - bol) + 1; }
     Position current_position() const;
     Span token_span() const;
     bool at_start_of_line(size_t offset) const;
@@ -54,9 +54,10 @@ private:
     char m_current = 0;
 
     uint32_t lineno = 1;
-    ssize_t bol = 0;
+    size_t bol = 0;
     size_t tok_start = 0;
     size_t m_position = 0;
+    uint32_t column_offset = 0;
 
     Error* error;
     std::string_view source;

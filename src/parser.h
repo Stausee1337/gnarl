@@ -62,6 +62,7 @@ private:
     std::unique_ptr<BaseNode> parse_list();
     std::unique_ptr<BaseNode> parse_block();
     std::unique_ptr<BaseNode> parse_block_comment();
+    std::unique_ptr<BaseNode> parse_block_comments();
 
     std::unique_ptr<BaseNode> parse_assign_operator(std::unique_ptr<BaseNode> lhs);
     std::unique_ptr<BaseNode> parse_binary_operator(std::unique_ptr<BaseNode> lhs);

@@ -58,7 +58,7 @@ const TokInfo Parser::expression_table[] = {
 
     {nullptr, nullptr, Precedence::None}, // LineComment
     {nullptr, nullptr, Precedence::None}, // SuffixComment
-    {&Parser::parse_block_comment, nullptr, Precedence::None}, // BlockComment
+    {&Parser::parse_block_comments, nullptr, Precedence::None}, // BlockComment
 };
 
 std::unique_ptr<BaseNode> Parser::parse_file() {
@@ -108,6 +108,8 @@ std::unique_ptr<BaseNode> Parser::parse_statement() {
         return std::unique_ptr<BaseNode>();
     if (!expression)
         return expression;
+
+    printf("Token Kind: %d\n", current().kind());
 
     *error = Error(!is_eof() ? current().span() : buffer.back().span(),
                   "Expecting assignment or function call");
@@ -265,8 +267,15 @@ std::unique_ptr<BaseNode> Parser::parse_block_comment() {
     return std::make_unique<BlockCommentNode>(bump());
 }
 
+std::unique_ptr<BaseNode> Parser::parse_block_comments() {
+    while (matches(TokenKind::BlockComment))
+        parse_block_comment();
+    return parse_prefix_expression();
+}
+
 std::unique_ptr<BaseNode> Parser::parse_binary_operator(std::unique_ptr<BaseNode> lhs) {
     const Token& token = bump();
+
     auto rhs = parse_expression(expression_table[(uint)token.kind()].prec + 1);
     if (!rhs) {
         if (error->has_error())
@@ -341,7 +350,6 @@ std::unique_ptr<BaseNode> Parser::parse_subscript(std::unique_ptr<BaseNode> lhs)
 std::unique_ptr<BlockNode> Parser::parse_block(BlockNode::Mode mode) {
     std::unique_ptr<BlockNode> block = std::make_unique<BlockNode>(mode, bump());
     while (!matches(TokenKind::RCurly)) {
-
         std::unique_ptr<BaseNode> stmt = parse_statement();
         if (error->has_error())
             return std::unique_ptr<BlockNode>();
@@ -362,7 +370,12 @@ std::unique_ptr<ListNode> Parser::parse_comma_seperated_list(TokenKind end_token
             return std::unique_ptr<ListNode>();
         }
 
-        std::unique_ptr<BaseNode> expr = parse_expression(Precedence::BooleanOr);
+        std::unique_ptr<BaseNode> expr;
+        if (matches(TokenKind::BlockComment))
+            expr = parse_block_comment();
+        else
+            expr = parse_expression(Precedence::BooleanOr);
+
         if (error->has_error())
             return std::unique_ptr<ListNode>();
 
@@ -408,11 +421,7 @@ const Token& Parser::bump() {
             default:
                 break;
         }
-    } while (
-        current_kind == TokenKind::LineComment ||
-        current_kind == TokenKind::SuffixComment ||
-        current_kind == TokenKind::BlockComment // FIXME: crashes at block comments in expressions
-    );
+    } while (current_kind == TokenKind::LineComment || current_kind == TokenKind::SuffixComment);
 
     return old_token;
 }
