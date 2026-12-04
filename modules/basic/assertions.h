@@ -1,6 +1,6 @@
 
-#ifndef GNARL_ASSERTIONS_H_
-#define GNARL_ASSERTIONS_H_
+#ifndef BASIC_ASSERTIONS_H_
+#define BASIC_ASSERTIONS_H_
 
 #include <stdint.h>
 
@@ -43,5 +43,5 @@ Location Location::GetCallerLocation(const char* function, const char* filename,
 
 }
 
-#endif // GNARL_ASSERTIONS_H_
+#endif // BASIC_ASSERTIONS_H_
 

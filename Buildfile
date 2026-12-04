@@ -3,11 +3,19 @@ includes += ["./modules"]
 cflags += ["--gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/13"]
 
 static_library(
+    name = 'basic',
+    sources = [
+        'modules/basic/assertions.cc',
+        'modules/basic/format.cc',
+        'modules/basic/integer.cc',
+    ],
+)
+
+static_library(
     name = 'gnarl_lib',
     sources = [
         'modules/gnarl/workspace.cc',
         'modules/gnarl/error.cc',
-        'modules/gnarl/assertions.cc',
         'modules/gnarl/lexer.cc',
         'modules/gnarl/parser.cc',
         'modules/gnarl/nodes.cc',
@@ -17,8 +25,6 @@ static_library(
         'modules/gnarl/literals.cc',
         'modules/gnarl/functions.cc',
         'modules/gnarl/input_file.cc',
-        'modules/gnarl/format.cc',
-        'modules/gnarl/integer.cc',
         'modules/gnarl/path_io.cc',
         'modules/gnarl/template.cc',
     ],
@@ -27,6 +33,6 @@ static_library(
 executable(
     name = 'gnarl',
     sources = [ 'modules/gnarl/gnarl.cc', 'modules/gnarl/main.cc' ],
-    deps = [ ':gnarl_lib' ],
+    deps = [ ':gnarl_lib', ':basic' ],
 )
 

@@ -2,9 +2,9 @@
 #include <algorithm>
 #include <memory>
 
+#include "basic/format.h"
 #include "gnarl/error.h"
 #include "gnarl/nodes.h"
-#include "gnarl/format.h"
 #include "gnarl/input_file.h"
 
 namespace gnarl {

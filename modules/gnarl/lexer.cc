@@ -2,8 +2,8 @@
 #include <string>
 #include <string_view>
 
+#include "basic/assertions.h"
 #include "gnarl/lexer.h"
-#include "gnarl/assertions.h"
 #include "gnarl/error.h"
 
 namespace gnarl {

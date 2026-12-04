@@ -1,6 +1,6 @@
 
-#ifndef GNARL_INTEGER_H_
-#define GNARL_INTEGER_H_
+#ifndef BASIC_INTEGER_H_
+#define BASIC_INTEGER_H_
 
 #include <stdlib.h>
 #include <stdint.h>
@@ -48,5 +48,5 @@ bool i64_from_ascii(const char* begin, size_t length, int64_t* result);
 
 }
 
-#endif // GNARL_INTEGER_H_
+#endif // BASIC_INTEGER_H_
 

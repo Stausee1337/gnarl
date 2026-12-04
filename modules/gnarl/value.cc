@@ -3,10 +3,11 @@
 #include <memory>
 #include <sstream>
 #include <vector>
+
+#include "basic/assertions.h"
 #include "gnarl/error.h"
 #include "gnarl/value.h"
 #include "gnarl/scope.h"
-#include "gnarl/assertions.h"
 
 namespace gnarl {
 

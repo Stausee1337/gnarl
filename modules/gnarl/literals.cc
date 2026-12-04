@@ -3,14 +3,15 @@
 #include <string>
 #include <variant>
 #include <iterator>
+
+#include "basic/assertions.h"
+#include "basic/integer.h"
 #include "gnarl/error.h"
 #include "gnarl/lexer.h"
 #include "gnarl/parser.h"
 #include "gnarl/value.h"
 #include "gnarl/scope.h"
 #include "gnarl/nodes.h"
-#include "gnarl/assertions.h"
-#include "gnarl/integer.h"
 
 namespace gnarl {
     

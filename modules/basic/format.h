@@ -1,14 +1,14 @@
 
-#ifndef GNARL_FORMAT_H_
-#define GNARL_FORMAT_H_
+#ifndef BASIC_FORMAT_H_
+#define BASIC_FORMAT_H_
 
 #include <stdlib.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string>
 
-#include "gnarl/assertions.h"
-#include "gnarl/integer.h"
+#include "basic/assertions.h"
+#include "basic/integer.h"
 
 namespace gnarl {
 
@@ -176,5 +176,5 @@ inline void format(Formatter& fmt, FixedString message, Args... args) {
 
 }
 
-#endif // GNARL_FORMAT_H_
+#endif // BASIC_FORMAT_H_
 

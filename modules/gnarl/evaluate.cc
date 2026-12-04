@@ -2,12 +2,12 @@
 #include <algorithm>
 #include <type_traits>
 
+#include "basic/assertions.h"
+#include "basic/format.h"
 #include "gnarl/error.h"
-#include "gnarl/format.h"
 #include "gnarl/nodes.h"
 #include "gnarl/value.h"
 #include "gnarl/scope.h"
-#include "gnarl/assertions.h"
 #include "gnarl/input_file.h"
 
 namespace gnarl {

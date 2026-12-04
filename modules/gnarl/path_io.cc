@@ -4,7 +4,8 @@
 #include <sstream>
 #include <unistd.h>
 #include <vector>
-#include "gnarl/assertions.h"
+
+#include "basic/assertions.h"
 #include "gnarl/workspace.h"
 #include "gnarl/path_io.h"
 

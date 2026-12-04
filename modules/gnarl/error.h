@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include "gnarl/assertions.h"
+#include "basic/assertions.h"
 #include "gnarl/lexer.h"
 
 namespace gnarl {

@@ -443,7 +443,7 @@ def main(argv):
     if build is None:
         exit(1)
 
-    stmts = build(context)
+    stmts = build(context) or []
 
     if not os.path.isdir(context.output_dir):
         os.makedirs(context.output_dir)
