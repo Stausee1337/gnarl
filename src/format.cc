@@ -3,13 +3,14 @@
 #include <optional>
 #include <string_view>
 #include <variant>
+#include <vector>
 
 #include "format.h"
 
 namespace gnarl {
 
-void Formatter::write(const char* data, size_t size) {
-    fwrite(data, size, 1, m_file);
+void Formatter::write(std::string_view string) {
+    fwrite(string.data(), string.size(), 1, m_file);
 }
 
 void Formatter::flush() {
@@ -31,10 +32,10 @@ void TypeErasedParameter::format(Formatter& fmt) const {
         }
         break;
         case Type::Char:
-            fmt.write(&m_char, 1);
+            fmt.write(std::string_view(&m_char, 1));
             break;
         case Type::StringView:
-            fmt.write(m_string_view.data(), m_string_view.size());
+            fmt.write(m_string_view);
             break;
         case Type::Formattable:
             m_formatable.m_format_fn(m_formatable.m_value, fmt);
@@ -43,7 +44,7 @@ void TypeErasedParameter::format(Formatter& fmt) const {
 }
 
 void FormatTrait<std::string>::fmt(const std::string& self, Formatter& fmt) {
-    fmt.write(self.data(), self.size());
+    fmt.write(self);
 }
 
 class FormatStringParser final {
@@ -186,7 +187,7 @@ void format_impl(Formatter& fmt, FixedString string, const TypeErasedParameterAr
     FormatStringParser::Segment seg;
     while(parser.advance(seg)) {
         if (auto string = seg.as_string()) {
-            fmt.write(string->data(), string->size());
+            fmt.write(*string);
             continue;
         }
 
@@ -214,20 +215,17 @@ void format_impl(Formatter& fmt, FixedString string, const TypeErasedParameterAr
                     ABORT("invalid parameter type");
             }
         }
-        char* padding = new char[padding_length];
-        memset(padding, fill_char, padding_length);
+
+        std::vector<char> padding_buffer(padding_length);
+        memset(padding_buffer.data(), fill_char, padding_buffer.size());
 
         if (argument.pad_left)
-            fmt.write(padding, padding_length);
+            fmt.write(std::string_view(padding_buffer.begin(), padding_buffer.end()));
 
         format_param.format(fmt);
 
         if (!argument.pad_left)
-            fmt.write(padding, padding_length);
-
-        // FIXME: use static memory for padding buffer
-        // for sizes up to 255
-        delete[] padding;
+            fmt.write(std::string_view(padding_buffer.begin(), padding_buffer.end()));
     }
 }
 

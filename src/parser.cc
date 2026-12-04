@@ -427,7 +427,7 @@ bool Parser::matches(TokenKind kind) {
     return !is_eof() && current().kind() == kind;
 }
 
-bool Parser::expect(TokenKind kind, const char* err_msg) {
+bool Parser::expect(TokenKind kind, std::string_view err_msg) {
     if (!bump_if(kind)) {
         *error = Error(current().position(), std::string(err_msg));
         return false;

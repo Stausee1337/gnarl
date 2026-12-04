@@ -17,7 +17,7 @@ public:
     Formatter(FILE* file) : m_file(file)
     {}
 
-    void write(const char* data, size_t size);
+    void write(std::string_view data);
     void flush();
 
 private:
@@ -151,11 +151,8 @@ struct FixedString final {
         m_data(data)
     { }
 
-    size_t size() const { return m_length; }
-    const char* data() const { return m_data; }
-
     operator std::string_view() const {
-        return std::string_view(data(), size());
+        return std::string_view(m_data, m_length);
     }
 
 private:

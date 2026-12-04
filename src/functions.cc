@@ -27,15 +27,15 @@ bool in_range(size_t target, size_t min, size_t max) {
     return target >= min && target <= max;
 }
 
-constexpr const char* count2str[] = {
+constexpr std::string_view count2str[] = {
     "zero", "one", "two", "three", "four"
 };
 
-std::string expected_argcount(const char* name, size_t exactly) {
+std::string expected_argcount(std::string_view name, size_t exactly) {
     return std::string(name) + "() takes exactly " + std::string(count2str[exactly]) + (exactly != 1 ? " arguments" : " argument");
 }
 
-std::string expected_argcount(const char* name, size_t min, size_t max) {
+std::string expected_argcount(std::string_view name, size_t min, size_t max) {
     if (max - min == 1)
         return std::string(name) 
                 + "() takes "
@@ -67,7 +67,7 @@ static const Scope::AttributeKey<NonNestableBlockScope> AKEY_NON_NESTABLE_BLOCK;
 
 class NonNestableBlockScope final {
 public:
-    NonNestableBlockScope(const char* block_name, Span call_span, Scope* scope, Error* error) { 
+    NonNestableBlockScope(std::string_view block_name, Span call_span, Scope* scope, Error* error) { 
         if (const NonNestableBlockScope* block = scope->query_attribute(&AKEY_NON_NESTABLE_BLOCK)) {
             *error = Error(call_span,
                           "Can't nest these things",
@@ -90,7 +90,7 @@ private:
 
     Scope* m_scope = nullptr;
     Span m_call_span;
-    const char* m_block_name;
+    std::string_view m_block_name;
 };
 
 Value builtin_assert(Scope* scope, Error* error, const Span& call_span, const std::vector<Value>& args) {
@@ -850,58 +850,47 @@ Value builtin_string_replace(Scope* scope, Error* error, const Span& call_span, 
         if (str == old) return Value(nullptr, std::string(mew));
         return Value(nullptr, std::string(str));
     }
-
-    const char* begin = str.data();
-    const char* str_end = str.data() + str.size();
-    const char* iter_end = str.data() + (str.size() - old.size());
-    const char* current = begin;
+    if (old.empty())
+        return Value(nullptr, std::string(str));
 
     std::stringstream result;
     uint64_t split_count = 0;
-    while (current <= iter_end && split_count < max_split) {
-        if (strncmp(current, old.data(), old.size()) == 0) {
-            split_count++;
-            result << mew;
-            current += old.size();
-        } else {
-            result << *current;
-            current++;
-        }
+    auto current = str.begin();
+    while (current != str.end() && split_count < max_split) {
+        auto match = std::search(current, str.end(), old.begin(), old.end());
+        if (match == str.end())
+            break;
+
+        result << std::string(current, match);
+        result << mew;
+        current = match + old.size();
+        split_count++;
     }
 
-    result << std::string_view(current, str_end - current);
+    result << std::string(current, str.end());
     return Value(nullptr, result.str());
 }
 
 std::string_view chop_by_delim(std::string_view* string, std::string_view delimiter) {
-    if (string->length() <= delimiter.length()) {
+    if (delimiter.empty()) {
         std::string_view result = *string;
         *string = "";
-        if (result == delimiter)
-            return "";
         return result;
     }
 
-    const char* begin = string->data();
-    const char* iter_end = begin + (string->size() - delimiter.size());
-    const char* string_end = begin + string->size();
+    std::string_view original = *string;
+    auto match = std::search(
+        original.begin(), original.end(),
+        delimiter.begin(), delimiter.end());
 
-    const char* current = begin;
-    while (current <= iter_end) {
-        if (strncmp(current, delimiter.data(), delimiter.size()) == 0)
-            break;
-        current++;
+    if (match == original.end()) {
+        *string = "";
+        return original;
     }
 
-    size_t segment_size = current - begin;
-
-    current += delimiter.size();
-    if (current > string_end) current = string_end;
-
-    size_t remainder_size = string_end - current;
-    *string = std::string_view(current, remainder_size);
-
-    return std::string_view(begin, segment_size);
+    size_t segment_size = match - original.begin();
+    *string = original.substr(segment_size + delimiter.size());
+    return original.substr(0, segment_size);
 }
 
 Value builtin_string_split(Scope* scope, Error* error, const Span& call_span, const std::vector<Value>& args) {

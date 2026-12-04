@@ -125,8 +125,8 @@ public:
     bool operator!=(const Value& other) const { return !(*this == other); }
 
 
-    static const char* type_name(const Value&);
-    static const char* type_name(Kind);
+    static std::string_view type_name(const Value&);
+    static std::string_view type_name(Kind);
 
 private:
     void dispose();

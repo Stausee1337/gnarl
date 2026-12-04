@@ -280,8 +280,8 @@ Value evaluate_object_arithmetic(Error* error, const Value& lhs_value, const Val
         kind = kind == Value::Kind::String ? Value::Kind::None : kind;
 
     if (!(kind == Value::Kind::Integer || kind == Value::Kind::String || kind == Value::Kind::List)) {
-        const char* op_name;
-        const char* op_symbol;
+        std::string_view op_name;
+        std::string_view op_symbol;
 
         if constexpr (ATH == Arithmetic::Plus) {
             op_name = "add";
@@ -350,7 +350,7 @@ Value evaluate_boolean_operator(Scope* scope, Error* error, const BaseNode& lhs_
     if (error->has_error())
         return Value();
 
-    const char* operator_symbol;
+    std::string_view operator_symbol;
     if constexpr (BOOLEAN == Boolean::Or)
         operator_symbol = "||";
     else

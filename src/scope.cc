@@ -100,7 +100,7 @@ bool Scope::equals_current_values(const Scope& other) const {
 void Scope::merge_into(Scope* scope, MergeOptions options, const Span& error_span, Error* error) const {
     std::vector<std::string> exclude_list = options.exclude_list;
 
-    std::string clobber_kind(options.disallow_clobbering ? options.disallow_clobbering : "");
+    std::string clobber_kind = std::string(options.disallow_clobbering);
     for (const auto& p : m_values) {
         if (options.skip_private_variables && p.first.starts_with("_"))
             continue;
@@ -112,7 +112,7 @@ void Scope::merge_into(Scope* scope, MergeOptions options, const Span& error_spa
         if (exclude_iter != exclude_list.end())
             continue;
 
-        if (options.disallow_clobbering) {
+        if (!options.disallow_clobbering.empty()) {
             Value our_value;
             if (scope->has_value(p.first) && (our_value = *scope->get_value(p.first, false)) != p.second.value) {
                 *error = Error(error_span,
@@ -150,7 +150,7 @@ void Scope::merge_into(Scope* scope, MergeOptions options, const Span& error_spa
         if (exclude_iter != exclude_list.end())
             continue;
 
-        if (options.disallow_clobbering) {
+        if (!options.disallow_clobbering.empty()) {
             const Template* our_template;
             if ((our_template = scope->get_template(p.first)) != nullptr && our_template != p.second) {
                 *error = Error(error_span,

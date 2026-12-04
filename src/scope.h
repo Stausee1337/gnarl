@@ -24,7 +24,7 @@ public:
     struct MergeOptions {
         bool mark_as_used;
         bool skip_private_variables;
-        const char* disallow_clobbering = nullptr;
+        std::string_view disallow_clobbering{};
         std::vector<std::string> exclude_list{};
     };
 

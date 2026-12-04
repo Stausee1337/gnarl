@@ -80,7 +80,7 @@ private:
     const Token& bump();
     bool bump_if(TokenKind kind);
     bool matches(TokenKind kind);
-    bool expect(TokenKind kind, const char* error_msg);
+    bool expect(TokenKind kind, std::string_view error_msg);
 
     bool is_eof() const {
         return cursor >= (ssize_t)buffer.size();

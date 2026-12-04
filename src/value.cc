@@ -2,6 +2,7 @@
 #include <cstring>
 #include <memory>
 #include <sstream>
+#include <vector>
 #include "error.h"
 #include "value.h"
 #include "scope.h"
@@ -158,28 +159,22 @@ std::string recursive_display(const Scope& scope, uint level) {
         return "{ }";
 
     size_t indentation_length = (level + 1) * 2;
-    char* indentation = new char[indentation_length + 1];
-    memset(indentation, ' ', indentation_length);
-    indentation[indentation_length] = '\x00';
+    std::vector<char> indentation_buffer(indentation_length);
+    memset(indentation_buffer.data(), ' ', indentation_buffer.size());
 
     std::stringstream stream;
     stream << "{\n";
 
     for (auto iterator = values.begin(); iterator != values.end(); ++iterator) {
-        stream << indentation;
+        stream << std::string_view(indentation_buffer.begin(), indentation_buffer.end());
         stream << iterator->first;
         stream << " = ";
         stream << iterator->second.display(level+1);
         stream << "\n";
     }
 
-
-    stream << indentation + 2;
+    stream << std::string_view(indentation_buffer.begin() + 2, indentation_buffer.end());
     stream << '}';
-
-    // FIXME: use static memory for indentation buffer
-    // up to reasonlable level's (e.g. 8)
-    delete[] indentation;
 
     return stream.str();
 }
@@ -222,11 +217,11 @@ std::string Value::stringify() const {
     return display();
 }
 
-const char* Value::type_name(const Value& value) {
+std::string_view Value::type_name(const Value& value) {
     return type_name(value.m_kind);
 }
 
-const char* Value::type_name(Kind kind) {
+std::string_view Value::type_name(Kind kind) {
     switch (kind) {
         case Kind::None:
             return "none";

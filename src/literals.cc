@@ -2,6 +2,7 @@
 #include <sstream>
 #include <string>
 #include <variant>
+#include <iterator>
 #include "error.h"
 #include "lexer.h"
 #include "parser.h"
@@ -143,10 +144,9 @@ public:
         std::string_view value = token.value();
         DCHECK(value.length() >= 2);
 
-        literal_begin = value.data();
-        literal_end = literal_begin + value.length() - 1;
-
-        current_char = literal_begin + 1;
+        literal = value;
+        literal_end = std::prev(literal.end());
+        current_char = std::next(literal.begin());
     }
 
 
@@ -212,8 +212,9 @@ private:
 
     State normal() {
         char c = *current_char;
-        while (c != '\\' && c != '$' && current_char < literal_end) {
-            c = *(++current_char);
+        while (c != '\\' && c != '$' && current_char != literal_end) {
+            c = *std::next(current_char);
+            ++current_char;
         }
 
         m_segment = Segment::data(current_position(), current_string());
@@ -221,17 +222,18 @@ private:
     }
 
     State escape() {
-        char c = *(current_char + 1);
+        char c = *std::next(current_char);
         if (c == '\\' || c == '$' || c == '"')
-            segment_begin = ++current_char;
+            segment_begin = std::next(current_char);
         else
             segment_begin = current_char;
-        current_char++;
+        ++current_char;
         return State::Normal;
     }
 
     State special_detect() {
-        segment_begin = ++current_char;
+        ++current_char;
+        segment_begin = current_char;
         if (current_char == literal_end) {
             make_error("$ at the end of string",
                        "I was expecting an identifier, 0xFF, or {...} after the $");
@@ -239,10 +241,11 @@ private:
         }
         char c = *current_char;
         if (c == '{') {
-            segment_begin = ++current_char;
+            ++current_char;
+            segment_begin = current_char;
             return State::FormatBlock;
         } else if (c == '0') {
-            current_char++;
+            ++current_char;
             return State::ArbitraryChar;
         }
         return State::FormatFlat;
@@ -261,19 +264,21 @@ private:
         if (is_end() || c != 'x')
             error_out();
 
-        c = *(++current_char);
+        ++current_char;
+        c = *current_char;
         if (is_end()) error_out();
 
         m_storage = 0;
         if (!hexdigit(c, &m_storage)) error_out();
 
-        c = *(++current_char);
+        ++current_char;
+        c = *current_char;
         if (is_end()) error_out();
 
         m_storage <<= 4;
         if (!hexdigit(c, &m_storage)) error_out();
 
-        current_char++;
+        ++current_char;
         m_segment = Segment::data(current_position(), std::string_view(&m_storage, 1));
 
         return State::Done;
@@ -288,8 +293,9 @@ private:
                        "If you want a literal $ use \"\\$\"");
             return State::Done;
         }
-        while ((isalnum(c) || c == '_') && current_char < literal_end) {
-            c = *(++current_char);
+        while ((isalnum(c) || c == '_') && current_char != literal_end) {
+            c = *std::next(current_char);
+            ++current_char;
         }
         m_segment = Segment::interpolated_ident(current_position(), current_string());
         return State::Done;
@@ -299,9 +305,10 @@ private:
         char c = *current_char;
 
         bool simple_identifier = true;
-        while (current_char < literal_end && c != '}') {
+        while (current_char != literal_end && c != '}') {
             simple_identifier &= (isalnum(c) || c == '_');
-            c = *(++current_char);
+            c = *std::next(current_char);
+            ++current_char;
         }
         if (current_char == literal_end) {
             make_error("Unterminated ${...");
@@ -313,27 +320,28 @@ private:
             m_segment = Segment::interpolated_ident(current_position(), current_string());
         else
             m_segment = Segment::interpolated_expr(current_position(), current_string());
-        current_char++;
+        ++current_char;
         return State::Done;
     }
 
     void make_error(std::string message, std::string help = std::string()) {
-        size_t offset = error_begin - literal_begin;
+        size_t offset = std::distance(literal.begin(), error_begin);
         Position begin(position.file(), position.lineno(), position.column() + offset);
 
 
-        size_t length = current_char - error_begin;
+        size_t length = std::distance(error_begin, current_char);
         Span span(begin, Position(nullptr, begin.lineno(), begin.column() + length));
         *error = Error(span, message, help);
     }
 
     std::string_view current_string() {
-        size_t length = current_char - segment_begin;
-        return std::string_view(segment_begin, length);
+        size_t offset = std::distance(literal.begin(), segment_begin);
+        size_t length = std::distance(segment_begin, current_char);
+        return literal.substr(offset, length);
     }
 
     Position current_position() {
-        size_t offset = segment_begin - literal_begin;
+        size_t offset = std::distance(literal.begin(), segment_begin);
         return Position(position.file(), position.lineno(), position.column() + offset);
 
     }
@@ -344,12 +352,12 @@ private:
 
     char m_storage;
 
-    const char* literal_begin;
-    const char* literal_end;
-
-    const char* current_char;
-    const char* segment_begin;
-    const char* error_begin;
+    using CharIterator = std::string_view::const_iterator;
+    std::string_view literal;
+    CharIterator literal_end;
+    CharIterator current_char;
+    CharIterator segment_begin;
+    CharIterator error_begin;
 };
 
 std::string expand_string_literal(const Token& token, const Scope* scope, Error* error) {
