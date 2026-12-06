@@ -12,6 +12,7 @@
 #include "gnarl/error.h"
 #include "gnarl/nodes.h"
 #include "gnarl/path_io.h"
+#include "gnarl/build_nodes.h"
 #include "gnarl/value.h"
 #include "gnarl/scope.h"
 #include "gnarl/template.h"
@@ -86,11 +87,34 @@ public:
     }
 
 private:
-
     Scope* m_scope = nullptr;
     Span m_call_span;
     std::string_view m_block_name;
 };
+
+const std::string_view block_type_names[] = {
+    "config",
+    "action",
+    "action_foreach",
+    "copy",
+    "executable",
+    "generated_file",
+    "group",
+    "loadable_module",
+    "shared_library",
+    "source_set",
+    "static_library"
+};
+
+void do_build_node(DependencyNode::Type type, BuildRoot* build_root, Scope* scope, Error* error, Span span, std::string_view target_name, const BlockNode& block) {
+    NonNestableBlockScope _nnb_scope(block_type_names[static_cast<int>(type)], span, scope, error);
+
+    std::unique_ptr<Scope> owned_scope = std::make_unique<Scope>(scope);
+    block.evaluate_in_scope(owned_scope.get(), error);
+    if (error->has_error())
+        return;
+
+}
 
 Value builtin_assert(Scope* scope, Error* error, const Span& call_span, const std::vector<Value>& args) {
     if (!argumentck("assert", args, call_span, error, 1, 2))
@@ -400,12 +424,6 @@ Value builtin_import(Scope* scope, Error* error, const Span& call_span, const st
         .disallow_clobbering = "import"
     };
     import_scope->merge_into(scope, options, call_span, error);
-
-    print("Improted: '{}' has {} templates, now we ('{}') have got {}\n",
-          import_scope->file()->path().string(),
-          import_scope->templates().size(),
-          scope->file()->path().string(),
-          scope->templates().size());
 
     return Value();
 }
@@ -1009,41 +1027,53 @@ Value builtin_action(Scope* scope,
                      const Span& call_span,
                      const std::vector<Value>& args,
                      const BlockNode& block) {
-    NonNestableBlockScope _nnb_scope("action", call_span, scope, error);
-    if (error->has_error())
-        return Value();
-
     if (!argumentck("action", args, call_span, error, 1))
         return Value();
 
-    const Value& name_value = args[0];
-    if (!name_value.typeck(Value::Kind::String, error))
+    const Value& target_name_value = args[0];
+    if (!target_name_value.typeck(Value::Kind::String, error))
         return Value();
-    const std::string& name = name_value.as_string();
+    const std::string& target_name = target_name_value.as_string();
 
-    print("TODO: action block: {}\n", name.c_str());
+    Scope* base_scope = scope->base_scope(); // Use the base scope, not the template declaration scope
+    if (!base_scope)
+        base_scope = scope;
+
+    BuildRoot* root = base_scope->get_build_root();
+    if (!root) {
+        *error = Error(call_span, "Not valid from an import", "You can only create build nodes inside a build root");
+        return Value();
+    }
+
+    do_build_node(DependencyNode::Action, root, scope, error, call_span, target_name, block);
 
     return Value();
 }
 
-Value builtin_group(Scope* scope,
-                    Error* error,
-                    const Span& call_span,
-                    const std::vector<Value>& args,
-                    const BlockNode& block) {
-    NonNestableBlockScope _nnb_scope("group", call_span, scope, error);
-    if (error->has_error())
+Value builtin_action_foreach(Scope* scope,
+                     Error* error,
+                     const Span& call_span,
+                     const std::vector<Value>& args,
+                     const BlockNode& block) {
+    if (!argumentck("action_foreach", args, call_span, error, 1))
         return Value();
 
-    if (!argumentck("group", args, call_span, error, 1))
+    const Value& target_name_value = args[0];
+    if (!target_name_value.typeck(Value::Kind::String, error))
         return Value();
+    const std::string& target_name = target_name_value.as_string();
 
-    const Value& name_value = args[0];
-    if (!name_value.typeck(Value::Kind::String, error))
+    Scope* base_scope = scope->base_scope(); // Use the base scope, not the template declaration scope
+    if (!base_scope)
+        base_scope = scope;
+
+    BuildRoot* root = base_scope->get_build_root();
+    if (!root) {
+        *error = Error(call_span, "Not valid from an import", "You can only create build nodes inside a build root");
         return Value();
-    const std::string& name = name_value.as_string();
+    }
 
-    print("TODO: group block: {}\n", name.c_str());
+    do_build_node(DependencyNode::ActionForeach, root, scope, error, call_span, target_name, block);
 
     return Value();
 }
@@ -1053,19 +1083,81 @@ Value builtin_config(Scope* scope,
                      const Span& call_span,
                      const std::vector<Value>& args,
                      const BlockNode& block) {
-    NonNestableBlockScope _nnb_scope("config", call_span, scope, error);
-    if (error->has_error())
-        return Value();
-
     if (!argumentck("config", args, call_span, error, 1))
         return Value();
 
-    const Value& name_value = args[0];
-    if (!name_value.typeck(Value::Kind::String, error))
+    const Value& target_name_value = args[0];
+    if (!target_name_value.typeck(Value::Kind::String, error))
         return Value();
-    const std::string& name = name_value.as_string();
+    const std::string& target_name = target_name_value.as_string();
 
-    print("TODO: config block: {}\n", name.c_str());
+    Scope* base_scope = scope->base_scope(); // Use the base scope, not the template declaration scope
+    if (!base_scope)
+        base_scope = scope;
+
+    BuildRoot* root = base_scope->get_build_root();
+    if (!root) {
+        *error = Error(call_span, "Not valid from an import", "You can only create build nodes inside a build root");
+        return Value();
+    }
+
+    do_build_node(DependencyNode::Config, root, scope, error, call_span, target_name, block);
+
+    return Value();
+}
+
+Value builtin_copy(Scope* scope,
+                   Error* error,
+                   const Span& call_span,
+                   const std::vector<Value>& args,
+                   const BlockNode& block) {
+    if (!argumentck("copy", args, call_span, error, 1))
+        return Value();
+
+    const Value& target_name_value = args[0];
+    if (!target_name_value.typeck(Value::Kind::String, error))
+        return Value();
+    const std::string& target_name = target_name_value.as_string();
+
+    Scope* base_scope = scope->base_scope(); // Use the base scope, not the template declaration scope
+    if (!base_scope)
+        base_scope = scope;
+
+    BuildRoot* root = base_scope->get_build_root();
+    if (!root) {
+        *error = Error(call_span, "Not valid from an import", "You can only create build nodes inside a build root");
+        return Value();
+    }
+
+    do_build_node(DependencyNode::Copy, root, scope, error, call_span, target_name, block);
+
+    return Value();
+}
+
+Value builtin_executable(Scope* scope,
+                         Error* error,
+                         const Span& call_span,
+                         const std::vector<Value>& args,
+                         const BlockNode& block) {
+    if (!argumentck("executable", args, call_span, error, 1))
+        return Value();
+
+    const Value& target_name_value = args[0];
+    if (!target_name_value.typeck(Value::Kind::String, error))
+        return Value();
+    const std::string& target_name = target_name_value.as_string();
+
+    Scope* base_scope = scope->base_scope(); // Use the base scope, not the template declaration scope
+    if (!base_scope)
+        base_scope = scope;
+
+    BuildRoot* root = base_scope->get_build_root();
+    if (!root) {
+        *error = Error(call_span, "Not valid from an import", "You can only create build nodes inside a build root");
+        return Value();
+    }
+
+    do_build_node(DependencyNode::Executable, root, scope, error, call_span, target_name, block);
 
     return Value();
 }
@@ -1075,19 +1167,109 @@ Value builtin_generated_file(Scope* scope,
                              const Span& call_span,
                              const std::vector<Value>& args,
                              const BlockNode& block) {
-    NonNestableBlockScope _nnb_scope("generated_file", call_span, scope, error);
-    if (error->has_error())
-        return Value();
-
     if (!argumentck("generated_file", args, call_span, error, 1))
         return Value();
 
-    const Value& name_value = args[0];
-    if (!name_value.typeck(Value::Kind::String, error))
+    const Value& target_name_value = args[0];
+    if (!target_name_value.typeck(Value::Kind::String, error))
         return Value();
-    const std::string& name = name_value.as_string();
+    const std::string& target_name = target_name_value.as_string();
 
-    print("TODO: generated_file block: {}\n", name.c_str());
+    Scope* base_scope = scope->base_scope(); // Use the base scope, not the template declaration scope
+    if (!base_scope)
+        base_scope = scope;
+
+    BuildRoot* root = base_scope->get_build_root();
+    if (!root) {
+        *error = Error(call_span, "Not valid from an import", "You can only create build nodes inside a build root");
+        return Value();
+    }
+
+    do_build_node(DependencyNode::GeneratedFile, root, scope, error, call_span, target_name, block);
+
+    return Value();
+}
+
+Value builtin_group(Scope* scope,
+                    Error* error,
+                    const Span& call_span,
+                    const std::vector<Value>& args,
+                    const BlockNode& block) {
+    if (!argumentck("group", args, call_span, error, 1))
+        return Value();
+
+    const Value& target_name_value = args[0];
+    if (!target_name_value.typeck(Value::Kind::String, error))
+        return Value();
+    const std::string& target_name = target_name_value.as_string();
+
+    Scope* base_scope = scope->base_scope(); // Use the base scope, not the template declaration scope
+    if (!base_scope)
+        base_scope = scope;
+
+    BuildRoot* root = base_scope->get_build_root();
+    if (!root) {
+        *error = Error(call_span, "Not valid from an import", "You can only create build nodes inside a build root");
+        return Value();
+    }
+
+    do_build_node(DependencyNode::Group, root, scope, error, call_span, target_name, block);
+
+    return Value();
+}
+
+Value builtin_loadable_module(Scope* scope,
+                              Error* error,
+                              const Span& call_span,
+                              const std::vector<Value>& args,
+                              const BlockNode& block) {
+    if (!argumentck("loadable_module", args, call_span, error, 1))
+        return Value();
+
+    const Value& target_name_value = args[0];
+    if (!target_name_value.typeck(Value::Kind::String, error))
+        return Value();
+    const std::string& target_name = target_name_value.as_string();
+
+    Scope* base_scope = scope->base_scope(); // Use the base scope, not the template declaration scope
+    if (!base_scope)
+        base_scope = scope;
+
+    BuildRoot* root = base_scope->get_build_root();
+    if (!root) {
+        *error = Error(call_span, "Not valid from an import", "You can only create build nodes inside a build root");
+        return Value();
+    }
+
+    do_build_node(DependencyNode::LoadableModule, root, scope, error, call_span, target_name, block);
+
+    return Value();
+}
+
+Value builtin_shared_library(Scope* scope,
+                             Error* error,
+                             const Span& call_span,
+                             const std::vector<Value>& args,
+                             const BlockNode& block) {
+    if (!argumentck("shared_library", args, call_span, error, 1))
+        return Value();
+
+    const Value& target_name_value = args[0];
+    if (!target_name_value.typeck(Value::Kind::String, error))
+        return Value();
+    const std::string& target_name = target_name_value.as_string();
+
+    Scope* base_scope = scope->base_scope(); // Use the base scope, not the template declaration scope
+    if (!base_scope)
+        base_scope = scope;
+
+    BuildRoot* root = base_scope->get_build_root();
+    if (!root) {
+        *error = Error(call_span, "Not valid from an import", "You can only create build nodes inside a build root");
+        return Value();
+    }
+
+    do_build_node(DependencyNode::SharedLibrary, root, scope, error, call_span, target_name, block);
 
     return Value();
 }
@@ -1097,19 +1279,53 @@ Value builtin_source_set(Scope* scope,
                          const Span& call_span,
                          const std::vector<Value>& args,
                          const BlockNode& block) {
-    NonNestableBlockScope _nnb_scope("source_set", call_span, scope, error);
-    if (error->has_error())
-        return Value();
-
     if (!argumentck("source_set", args, call_span, error, 1))
         return Value();
 
-    const Value& name_value = args[0];
-    if (!name_value.typeck(Value::Kind::String, error))
+    const Value& target_name_value = args[0];
+    if (!target_name_value.typeck(Value::Kind::String, error))
         return Value();
-    const std::string& name = name_value.as_string();
+    const std::string& target_name = target_name_value.as_string();
 
-    print("TODO: source_set block: {}\n", name.c_str());
+    Scope* base_scope = scope->base_scope(); // Use the base scope, not the template declaration scope
+    if (!base_scope)
+        base_scope = scope;
+
+    BuildRoot* root = base_scope->get_build_root();
+    if (!root) {
+        *error = Error(call_span, "Not valid from an import", "You can only create build nodes inside a build root");
+        return Value();
+    }
+
+    do_build_node(DependencyNode::SourceSet, root, scope, error, call_span, target_name, block);
+
+    return Value();
+}
+
+Value builtin_static_library(Scope* scope,
+                             Error* error,
+                             const Span& call_span,
+                             const std::vector<Value>& args,
+                             const BlockNode& block) {
+    if (!argumentck("static_library", args, call_span, error, 1))
+        return Value();
+
+    const Value& target_name_value = args[0];
+    if (!target_name_value.typeck(Value::Kind::String, error))
+        return Value();
+    const std::string& target_name = target_name_value.as_string();
+
+    Scope* base_scope = scope->base_scope(); // Use the base scope, not the template declaration scope
+    if (!base_scope)
+        base_scope = scope;
+
+    BuildRoot* root = base_scope->get_build_root();
+    if (!root) {
+        *error = Error(call_span, "Not valid from an import", "You can only create build nodes inside a build root");
+        return Value();
+    }
+
+    do_build_node(DependencyNode::StaticLibrary, root, scope, error, call_span, target_name, block);
 
     return Value();
 }
@@ -1154,8 +1370,57 @@ Value builtin_target(Scope* scope,
         return Value();
     const std::string& target_name = target_name_value.as_string();
 
+    // TODO: check that the target type is valid (i.e. is in the list of known target types)
 
-    print("TODO: execute target type {} with {}\n", target_type, target_name);
+    const Template* tmpl = scope->get_template(target_type);
+    DependencyNode::Type node_type;
+    if (!tmpl) {
+        if (target_type == "action")
+            node_type = DependencyNode::Type::Action;
+        else if (target_type == "action_foreach")
+            node_type = DependencyNode::Type::ActionForeach;
+        else if (target_type == "copy")
+            node_type = DependencyNode::Type::Copy;
+        else if (target_type == "executable")
+            node_type = DependencyNode::Type::Executable;
+        else if (target_type == "generated_file")
+            node_type = DependencyNode::Type::GeneratedFile;
+        else if (target_type == "group")
+            node_type = DependencyNode::Type::Group;
+        else if (target_type == "loadable_module")
+            node_type = DependencyNode::Type::LoadableModule;
+        else if (target_type == "static_library")
+            node_type = DependencyNode::Type::StaticLibrary;
+        else if (target_type == "source_set")
+            node_type = DependencyNode::Type::SourceSet;
+        else if (target_type == "shared_library")
+            node_type = DependencyNode::Type::SharedLibrary;
+        else {
+            *error = Error(target_type_value.origin() ? *target_type_value.origin() : call_span,
+                           "Unknown target type",
+                           "I don't know how to build a target of type '" + target_type + "'");
+            return Value();
+        }
+    }
+    
+
+    Scope* base_scope = scope->base_scope(); // Use the base scope, not the template declaration scope
+    if (!base_scope)
+        base_scope = scope;
+
+    BuildRoot* root = base_scope->get_build_root();
+    if (!root) {
+        *error = Error(call_span, "Not valid from an import", "You can only create build nodes inside a build root");
+        return Value();
+    }
+
+    if (tmpl) {
+        tmpl->invoke(scope, block, target_name, call_span, error);
+        return Value();
+    }
+    
+    do_build_node(node_type, root, scope, error, call_span, target_name, block);
+
 
     return Value();
 }
@@ -1187,7 +1452,6 @@ Value builtin_template(Scope* scope,
     }
 
     std::unique_ptr<Template> templ = std::make_unique<Template>(name, scope, call_span, &block);
-    print("Added Template: {}\n", templ->name());
     scope->add_template(std::move(templ));
 
     return Value();
@@ -1257,12 +1521,11 @@ Value FunctionCallNode::evaluate(Scope* scope, Error* error) const {
 
     const BuiltinInfo* builtin = lookup_builtin(m_function.value());
     if (!builtin) {
+        // FIXME: templates should take priority over builtins (as stuff like `executable` can be
+        // clobbered by templates). Importantly, there needs to be some template scope to mitigate
+        // infinite recursion
         const Template* tmpl = scope->get_template(m_function.value());
         if (!tmpl) {
-            print("Templates: {}\n", scope->templates().size());
-            for (const auto& [name, info] : scope->templates()) {
-                print("Template: {}\n", name);
-            }
             *error = Error(m_function.span(), "Unknown function");
             return Value();
         }
@@ -1286,10 +1549,20 @@ Value FunctionCallNode::evaluate(Scope* scope, Error* error) const {
 
         if (!args[0].typeck(Value::Kind::String, error))
             return Value();
+    
+        Scope* base_scope = scope->base_scope(); // Use the base scope, not the template declaration scope
+        if (!base_scope)
+            base_scope = scope;
+
+        BuildRoot* root = base_scope->get_build_root();
+        if (!root) {
+            *error = Error(call_span, "Not valid from an import", "You can only create build nodes inside a build root");
+            return Value();
+        }
 
         const std::string& target_name = args[0].as_string();
 
-        tmpl->invoke(scope, m_block.get(), target_name, Span(m_function.position(), m_block->end().position()), error);
+        tmpl->invoke(scope, *m_block.get(), target_name, Span(m_function.position(), m_block->end().position()), error);
         return Value();
     }
 

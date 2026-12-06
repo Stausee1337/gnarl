@@ -50,27 +50,31 @@ const Scope* Workspace::import_from(PathView path,
 
     std::cout << file_path.string() << "\n";
 
-    const SourceFile* import_file = SourceFile::load(file_path, error);
+    const SourceFile* import_file = SourceFile::load(SourceFile::Import, file_path, error);
     if (error->has_error())
         return nullptr;
 
-    std::vector<Token> token_buffer = Lexer::lex_to_buffer(import_file, error);
-    if (error->has_error())
-        return nullptr;
-
-    BaseNode* expr = Parser::parse(token_buffer, error).release();
-    if (error->has_error())
-        return nullptr;
-
-    std::unique_ptr<Scope> owned_scope = std::make_unique<Scope>(Workspace::current()->globals(), import_file);
-    expr->evaluate(owned_scope.get(), error);
+    std::unique_ptr<Scope> owned_scope = run_file(import_file, error);
     if (error->has_error()) return nullptr;
 
     const Scope* leaked_scope = owned_scope.release();
-
     m_import_cache.insert(std::pair(PathView(import_file->path()), scope));
 
     return leaked_scope;
+}
+
+std::unique_ptr<Scope> Workspace::run_file(const SourceFile* file, Error* error) {
+    std::vector<Token> token_buffer = Lexer::lex_to_buffer(file, error);
+    if (error->has_error()) return std::unique_ptr<Scope>();
+
+    // FIXME: come up with smarter ownership structure
+    BaseNode* expr = Parser::parse(token_buffer, error).release();
+    if (error->has_error()) return std::unique_ptr<Scope>();
+
+    std::unique_ptr<Scope> owned_scope = std::make_unique<Scope>(this->globals(), file);
+    expr->evaluate(owned_scope.get(), error);
+
+    return owned_scope;
 }
 
 }

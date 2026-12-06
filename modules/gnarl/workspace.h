@@ -35,6 +35,8 @@ public:
                              const Span& call_span,
                              Error* error);
 
+    std::unique_ptr<Scope> run_file(const SourceFile* file, Error* error);
+
 private:
     Path m_source_dir;
 

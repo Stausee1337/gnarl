@@ -16,39 +16,23 @@ enum class ExitCode : int {
     Failure,
 };
 
-std::unique_ptr<Scope> do_run_file(Workspace* workspace, const SourceFile* file, Error* error) {
-    std::vector<Token> token_buffer = Lexer::lex_to_buffer(file, error);
-    if (error->has_error()) return std::unique_ptr<Scope>();
-
-    std::unique_ptr<BaseNode> expr = Parser::parse(token_buffer, error);
-    if (error->has_error()) return std::unique_ptr<Scope>();
-
-    std::unique_ptr<Scope> scope = std::make_unique<Scope>(workspace->globals(), file);
-    expr->evaluate(scope.get(), error);
-
-    return scope;
-}
-
 void run_gnarl(Workspace* workspace, ExitCode* exit_code) {
     Error error;
 
     PathView make_globals = "//make_globals.gn";
     Path normalized = normalize(make_globals);
     if (pathexists(normalized)) {
-        const SourceFile* mg = SourceFile::load(make_globals, &error);
+        const SourceFile* mg = SourceFile::load(SourceFile::Other, make_globals, &error);
         if (mg) {
-            std::unique_ptr<Scope> scope = do_run_file(workspace, mg, &error);
+            std::unique_ptr<Scope> scope = workspace->run_file(mg, &error);
             Scope* globals = workspace->globals();
-
-            for (const auto& v : scope->get_values())
-                globals->set_value(v.first, Value(v.second)); 
+            scope->merge_into(globals, Scope::MergeOptions{}, Span(), &error);
         }
     }
 
-    const SourceFile* entry = SourceFile::load("//BUILD.gn", &error);
-    if (entry) {
-        do_run_file(workspace, entry, &error);
-    }
+    const SourceFile* entry = SourceFile::load(SourceFile::BuildRoot, "//BUILD.gn", &error);
+    if (entry)
+        workspace->run_file(entry, &error);
 
 
     if (error.has_error()) {

@@ -13,6 +13,7 @@ namespace gnarl {
 
 class Workspace;
 class Template;
+class BuildRoot;
 
 class Scope final {
 public:
@@ -31,7 +32,7 @@ public:
     Scope(const Scope* globals, const SourceFile* file);
 
     Scope(Scope* parent);
-    Scope(const Scope* parent);
+    Scope(const Scope* parent, Scope* base_scope = nullptr);
 
     Scope(const Scope&) = default;
     Scope& operator=(const Scope&) = default;
@@ -60,6 +61,8 @@ public:
         return m_templates;
     }
 
+    BuildRoot* get_build_root() const;
+
     void add_attribute(const AttributeKey<>* key);
 
     template<typename T>
@@ -76,6 +79,7 @@ public:
     bool query_attribute(const AttributeKey<>* key) const;
 
     const SourceFile* file() const { return m_file; }
+    Scope* base_scope() const { return m_base_scope; }
 
 private:
     void delete_attribute(uintptr_t key);
@@ -93,8 +97,11 @@ private:
 
     const SourceFile* m_file = nullptr;
 
+    BuildRoot* m_build_root = nullptr;
     Scope* m_mutable_parent = nullptr;
     const Scope* m_const_parent = nullptr;
+
+    Scope* m_base_scope = nullptr;
 
     ValueInfoMap m_values;
 

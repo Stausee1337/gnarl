@@ -37,13 +37,19 @@ namespace gnarl {
     LFM(defined)                            \
     LBM(foreach)                            \
     LBF(action)                             \
+    LBF(action_foreach)                     \
     LBF(config)                             \
+    LBF(copy)                               \
+    LBF(executable)                         \
     LBF(declare_args)                       \
+    LBF(generated_file)                     \
     LBF(group)                              \
+    LBF(loadable_module)                    \
+    LBF(shared_library)                     \
     LBF(source_set)                         \
+    LBF(static_library)                     \
     LBF(set_defaults)                       \
     LBF(target)                             \
-    LBF(generated_file)                     \
     LBF(template)
 
 #define CONTEXT Scope* scope, Error* error, const Span& call

@@ -4,13 +4,17 @@
 #include "gnarl/scope.h"
 #include "gnarl/error.h"
 #include "gnarl/template.h"
+#include "gnarl/build_nodes.h"
 
 namespace gnarl {
 
 Scope::Scope(const Scope* globals, const SourceFile* file)
     : m_file(file),
     m_const_parent(globals)
-{ }
+{
+    if (m_file->origin() == SourceFile::BuildRoot)
+        m_build_root = std::make_unique<BuildRoot>().release();
+}
 
 Scope::Scope(Scope* parent) : m_mutable_parent(parent)
 {
@@ -18,10 +22,19 @@ Scope::Scope(Scope* parent) : m_mutable_parent(parent)
         m_file = parent->m_file;
 }
 
-Scope::Scope(const Scope* parent) : m_const_parent(parent)
+Scope::Scope(const Scope* parent, Scope* base_scope) : m_const_parent(parent)
 {
     if (parent->m_file)
         m_file = parent->m_file;
+    if (!base_scope) {
+        m_base_scope = parent->m_base_scope;
+        return;
+    }
+    DCHECK(!m_base_scope);
+    if (base_scope->m_base_scope)
+        m_base_scope = base_scope->m_base_scope;
+    else
+        m_base_scope = base_scope;
 }
 
 bool Scope::has_value(std::string_view name) const {
@@ -186,6 +199,9 @@ std::unique_ptr<Scope> Scope::make_closure() const {
     else
         ABORT("parentless scope in make_closure");
 
+    if (m_file)
+        closured->m_file = m_file;
+
     Error error;
     merge_into(closured.get(), MergeOptions{}, Span(), &error);
     DCHECK(!error.has_error());
@@ -205,6 +221,14 @@ const Template* Scope::get_template(std::string_view name) const {
 void Scope::add_template(std::unique_ptr<Template> templ) {
     const Template* ptr = templ.release();
     m_templates.insert(std::pair(std::string_view(ptr->name().data(), ptr->name().size()), ptr));
+}
+
+BuildRoot* Scope::get_build_root() const {
+    if (m_build_root)
+        return m_build_root;
+    if (parent())
+        return parent()->get_build_root();
+    return nullptr;
 }
 
 void Scope::add_attribute(const Scope::AttributeKey<>* key) {

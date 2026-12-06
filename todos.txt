@@ -48,3 +48,52 @@ Functions:
  _ static_library (target, BuildItem)
  _ target
  X template
+
+
+Not valid from an import
+Imports are for defining defaults, variables, and rules. The
+appropriate place for this kind of thing is really in a normal
+BUILD file.
+
+
+const std::string_view block_type_names[] = {
+    "config",
+    "action",
+    "action_foreach",
+    "copy",
+    "executable",
+    "generated_file",
+    "group",
+    "loadable_module",
+    "shared_library",
+    "source_set",
+    "static_library"
+};
+
+BuildNode::Type target_type;
+if (target_type_name == "action")
+    target_type = BuildNode::Type::Action;
+else if (target_type_name == "action_foreach")
+    target_type = BuildNode::Type::ActionForeach;
+else if (target_type_name == "copy")
+    target_type = BuildNode::Type::Copy;
+else if (target_type_name == "executable")
+    target_type = BuildNode::Type::Executable;
+else if (target_type_name == "generated_file")
+    target_type = BuildNode::Type::GeneratedFile;
+else if (target_type_name == "group")
+    target_type = BuildNode::Type::Group;
+else if (target_type_name == "loadable_module")
+    target_type = BuildNode::Type::LoadableModule;
+else if (target_type_name == "static_library")
+    target_type = BuildNode::Type::StaticLibrary;
+else if (target_type_name == "source_set")
+    target_type = BuildNode::Type::SourceSet;
+else if (target_type_name == "shared_library")
+    target_type = BuildNode::Type::SharedLibrary;
+else {
+    *error = Error(target_type_name_value.origin() ? *target_type_name_value.origin() : call_span,
+                   "Unknown target type",
+                   "I don't know how to build a target of type '" + target_type_name + "'");
+    return Value();
+}

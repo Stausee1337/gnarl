@@ -5,17 +5,18 @@
 
 namespace gnarl {
 
-SourceFile::SourceFile(Path path, std::string source)
-    : m_path(path),
+SourceFile::SourceFile(Origin origin, Path path, std::string source)
+    : m_origin(origin),
+    m_path(path),
     m_source(source) {
     analyze_lines();
 }
 
-const SourceFile* SourceFile::load(PathView path, Error* error) {
+const SourceFile* SourceFile::load(Origin origin, PathView path, Error* error) {
     std::string data = read_entire_file(normalize(path).c_str(), error);
     if (error->has_error())
         return nullptr;
-    return new SourceFile(Path(path), data);
+    return new SourceFile(origin, Path(path), data);
 }
 
 std::string_view SourceFile::get_line(size_t lineno) const {

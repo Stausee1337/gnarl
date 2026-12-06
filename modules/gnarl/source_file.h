@@ -11,7 +11,13 @@ class Error;
 
 class SourceFile final {
 public:
-    SourceFile(Path path, std::string source);
+    enum Origin {
+        Import,
+        BuildRoot,
+        Other,
+    };
+
+    SourceFile(Origin type, Path path, std::string source);
 
     SourceFile(const SourceFile&) = delete;
     const SourceFile& operator=(const SourceFile&) = delete;
@@ -19,25 +25,22 @@ public:
     SourceFile(SourceFile&&) = default;
     SourceFile& operator=(SourceFile&&) = default;
 
-    static const SourceFile* load(PathView path, Error* error);
+    static const SourceFile* load(Origin type, PathView path, Error* error);
 
     bool is_empty() const {
         return m_source.empty();
     }
 
-    const std::string& source() const {
-        return m_source;
-    }
-
-    const Path& path() const {
-        return m_path;
-    }
+    const std::string& source() const { return m_source; }
+    const Path& path() const { return m_path; }
+    Origin origin() const { return m_origin; }
 
     std::string_view get_line(size_t lineno) const;
 
 private:
     void analyze_lines();
 
+    Origin m_origin;
     Path m_path;
     std::string m_source;
     std::vector<size_t> m_lines; 
