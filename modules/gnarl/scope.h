@@ -29,7 +29,7 @@ public:
         std::vector<std::string> exclude_list{};
     };
 
-    Scope(const Scope* globals, const SourceFile* file);
+    Scope(const Scope* globals, const SourceFile* file, BuildRoot* build_root);
 
     Scope(Scope* parent);
     Scope(const Scope* parent, Scope* base_scope = nullptr);
@@ -61,7 +61,8 @@ public:
         return m_templates;
     }
 
-    BuildRoot* get_build_root() const;
+    BuildRoot* build_root() const { return m_build_root; }
+    bool is_build_root() const { return m_file->origin() == SourceFile::BuildRoot; }
 
     void add_attribute(const AttributeKey<>* key);
 

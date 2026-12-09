@@ -8,15 +8,41 @@
 
 namespace gnarl {
 
-// TODO: maybe factor into a `globals.h`
-void setup_gnarl_globals(Scope* globals) {
-    globals->set_value("gnarl_version", Value(nullptr, (int64_t)100)); 
-}
-
 Workspace::Workspace(Workspace::Options options)
     : m_source_dir(options.source_dir) {
-    m_globals = new Scope();
-    setup_gnarl_globals(m_globals);
+    m_globals = std::make_unique<Scope>(new Scope());
+}
+
+Workspace* Workspace::create(Workspace::Options options, Error* error) {
+    Workspace* workspace = new Workspace(options);
+
+    PathView make_globals = "//make_globals.gn";
+    Path normalized;
+    {
+        Workspace::Context ctx(workspace); // FIXME: this is terrible
+        normalized = normalize(make_globals);
+
+        if (pathexists(normalized)) {
+            const SourceFile* mg = workspace->get_or_load_source_file(SourceFile::Other, normalized, error);
+            if (mg) {
+                BaseNode* body = mg->parse(error).release(); // TODO: fix memory leak
+                std::unique_ptr<Scope> scope = std::make_unique<Scope>(workspace->globals(), mg, nullptr);
+                body->evaluate(scope.get(), error);
+
+                if (!error->has_error()) {
+                    Scope* globals = workspace->globals();
+                    scope->merge_into(globals, Scope::MergeOptions{}, Span(), error);
+                }
+            }
+        }
+    }
+
+
+    return workspace;
+}
+
+void Workspace::destroy(Workspace* workspace) {
+    delete workspace;
 }
 
 static Workspace* current_workspace = nullptr;
@@ -35,46 +61,19 @@ Workspace::Context::~Context() {
     current_workspace = nullptr;
 }
 
-const Scope* Workspace::import_from(PathView path,
-                                    const Scope* scope,
-                                    const Span& value_span,
-                                    const Span& call_span,
-                                    Error* error) {
-    const SourceFile* source_file = scope->file();
-    PathView current_dir = source_file->path().parent();
-    Path file_path = resolve_unique(path, current_dir);
+const SourceFile* Workspace::get_or_load_source_file(SourceFile::Origin origin, PathView path, Error* error) {
+    auto found = m_source_file_cache.find(path);
+    if (found != m_source_file_cache.end())
+        return found->second.get();
 
-    ImportCache::const_iterator entry = m_import_cache.find(file_path);
-    if (entry != m_import_cache.end())
-        return entry->second;
-
-    std::cout << file_path.string() << "\n";
-
-    const SourceFile* import_file = SourceFile::load(SourceFile::Import, file_path, error);
+    std::unique_ptr<SourceFile> source_file = SourceFile::load(origin, path, error);
     if (error->has_error())
         return nullptr;
 
-    std::unique_ptr<Scope> owned_scope = run_file(import_file, error);
-    if (error->has_error()) return nullptr;
+    const SourceFile* source_file_ptr = source_file.get();
+    m_source_file_cache.emplace(source_file->path(), std::move(source_file));
 
-    const Scope* leaked_scope = owned_scope.release();
-    m_import_cache.insert(std::pair(PathView(import_file->path()), scope));
-
-    return leaked_scope;
-}
-
-std::unique_ptr<Scope> Workspace::run_file(const SourceFile* file, Error* error) {
-    std::vector<Token> token_buffer = Lexer::lex_to_buffer(file, error);
-    if (error->has_error()) return std::unique_ptr<Scope>();
-
-    // FIXME: come up with smarter ownership structure
-    BaseNode* expr = Parser::parse(token_buffer, error).release();
-    if (error->has_error()) return std::unique_ptr<Scope>();
-
-    std::unique_ptr<Scope> owned_scope = std::make_unique<Scope>(this->globals(), file);
-    expr->evaluate(owned_scope.get(), error);
-
-    return owned_scope;
+    return source_file_ptr;
 }
 
 }

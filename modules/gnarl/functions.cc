@@ -19,6 +19,7 @@
 #include "gnarl/functions.h"
 #include "gnarl/workspace.h"
 #include "gnarl/source_file.h"
+#include "gnarl/build_root.h"
 
 namespace gnarl {
 
@@ -113,10 +114,11 @@ uint32_t gnu_hash(std::string_view str) {
     return h;
 }
 
-void do_build_node(DependencyNode::Type type, BuildRoot* build_root, Scope* scope, Error* error, Span span, std::string_view target_name, const BlockNode& block) {
+void do_build_node(DependencyNode::Type type, Scope* scope, Error* error, Span span, std::string_view target_name, const BlockNode& block) {
     // TODO: figure out how to not that for config nodes, since they are nestable
     NonNestableBlockScope _nnb_scope(block_type_names[static_cast<int>(type)], span, scope, error);
 
+    BuildRoot* build_root = scope->build_root();
     std::unique_ptr<Scope> owned_scope = std::make_unique<Scope>(scope);
     block.evaluate_in_scope(owned_scope.get(), error);
     if (error->has_error())
@@ -459,7 +461,7 @@ Value builtin_import(Scope* scope, Error* error, const Span& call_span, const st
 
     Span span = path_value.origin() ? *path_value.origin() : call_span;
 
-    const Scope* import_scope = Workspace::current()->import_from(path, scope, span, call_span, error);
+    const Scope* import_scope = scope->build_root()->import_from(path, scope, span, call_span, error);
     if (error->has_error()) 
         return Value();
 
@@ -1084,13 +1086,12 @@ Value builtin_action(Scope* scope,
     if (!base_scope)
         base_scope = scope;
 
-    BuildRoot* root = base_scope->get_build_root();
-    if (!root) {
+    if (!base_scope->is_build_root()) {
         *error = Error(call_span, "Not valid from an import", "You can only create build nodes inside a build root");
         return Value();
     }
 
-    do_build_node(DependencyNode::Action, root, scope, error, call_span, target_name, block);
+    do_build_node(DependencyNode::Action, scope, error, call_span, target_name, block);
 
     return Value();
 }
@@ -1112,13 +1113,12 @@ Value builtin_action_foreach(Scope* scope,
     if (!base_scope)
         base_scope = scope;
 
-    BuildRoot* root = base_scope->get_build_root();
-    if (!root) {
+    if (!base_scope->is_build_root()) {
         *error = Error(call_span, "Not valid from an import", "You can only create build nodes inside a build root");
         return Value();
     }
 
-    do_build_node(DependencyNode::ActionForeach, root, scope, error, call_span, target_name, block);
+    do_build_node(DependencyNode::ActionForeach, scope, error, call_span, target_name, block);
 
     return Value();
 }
@@ -1140,13 +1140,12 @@ Value builtin_config(Scope* scope,
     if (!base_scope)
         base_scope = scope;
 
-    BuildRoot* root = base_scope->get_build_root();
-    if (!root) {
+    if (!base_scope->is_build_root()) {
         *error = Error(call_span, "Not valid from an import", "You can only create build nodes inside a build root");
         return Value();
     }
 
-    do_build_node(DependencyNode::Config, root, scope, error, call_span, target_name, block);
+    do_build_node(DependencyNode::Config, scope, error, call_span, target_name, block);
 
     return Value();
 }
@@ -1168,13 +1167,12 @@ Value builtin_copy(Scope* scope,
     if (!base_scope)
         base_scope = scope;
 
-    BuildRoot* root = base_scope->get_build_root();
-    if (!root) {
+    if (!base_scope->is_build_root()) {
         *error = Error(call_span, "Not valid from an import", "You can only create build nodes inside a build root");
         return Value();
     }
 
-    do_build_node(DependencyNode::Copy, root, scope, error, call_span, target_name, block);
+    do_build_node(DependencyNode::Copy, scope, error, call_span, target_name, block);
 
     return Value();
 }
@@ -1196,13 +1194,12 @@ Value builtin_executable(Scope* scope,
     if (!base_scope)
         base_scope = scope;
 
-    BuildRoot* root = base_scope->get_build_root();
-    if (!root) {
+    if (!base_scope->is_build_root()) {
         *error = Error(call_span, "Not valid from an import", "You can only create build nodes inside a build root");
         return Value();
     }
 
-    do_build_node(DependencyNode::Executable, root, scope, error, call_span, target_name, block);
+    do_build_node(DependencyNode::Executable, scope, error, call_span, target_name, block);
 
     return Value();
 }
@@ -1224,13 +1221,12 @@ Value builtin_generated_file(Scope* scope,
     if (!base_scope)
         base_scope = scope;
 
-    BuildRoot* root = base_scope->get_build_root();
-    if (!root) {
+    if (!base_scope->is_build_root()) {
         *error = Error(call_span, "Not valid from an import", "You can only create build nodes inside a build root");
         return Value();
     }
 
-    do_build_node(DependencyNode::GeneratedFile, root, scope, error, call_span, target_name, block);
+    do_build_node(DependencyNode::GeneratedFile, scope, error, call_span, target_name, block);
 
     return Value();
 }
@@ -1252,13 +1248,12 @@ Value builtin_group(Scope* scope,
     if (!base_scope)
         base_scope = scope;
 
-    BuildRoot* root = base_scope->get_build_root();
-    if (!root) {
+    if (!base_scope->is_build_root()) {
         *error = Error(call_span, "Not valid from an import", "You can only create build nodes inside a build root");
         return Value();
     }
 
-    do_build_node(DependencyNode::Group, root, scope, error, call_span, target_name, block);
+    do_build_node(DependencyNode::Group, scope, error, call_span, target_name, block);
 
     return Value();
 }
@@ -1280,13 +1275,12 @@ Value builtin_loadable_module(Scope* scope,
     if (!base_scope)
         base_scope = scope;
 
-    BuildRoot* root = base_scope->get_build_root();
-    if (!root) {
+    if (!base_scope->is_build_root()) {
         *error = Error(call_span, "Not valid from an import", "You can only create build nodes inside a build root");
         return Value();
     }
 
-    do_build_node(DependencyNode::LoadableModule, root, scope, error, call_span, target_name, block);
+    do_build_node(DependencyNode::LoadableModule, scope, error, call_span, target_name, block);
 
     return Value();
 }
@@ -1308,13 +1302,12 @@ Value builtin_shared_library(Scope* scope,
     if (!base_scope)
         base_scope = scope;
 
-    BuildRoot* root = base_scope->get_build_root();
-    if (!root) {
+    if (!base_scope->is_build_root()) {
         *error = Error(call_span, "Not valid from an import", "You can only create build nodes inside a build root");
         return Value();
     }
 
-    do_build_node(DependencyNode::SharedLibrary, root, scope, error, call_span, target_name, block);
+    do_build_node(DependencyNode::SharedLibrary, scope, error, call_span, target_name, block);
 
     return Value();
 }
@@ -1336,13 +1329,12 @@ Value builtin_source_set(Scope* scope,
     if (!base_scope)
         base_scope = scope;
 
-    BuildRoot* root = base_scope->get_build_root();
-    if (!root) {
+    if (!base_scope->is_build_root()) {
         *error = Error(call_span, "Not valid from an import", "You can only create build nodes inside a build root");
         return Value();
     }
 
-    do_build_node(DependencyNode::SourceSet, root, scope, error, call_span, target_name, block);
+    do_build_node(DependencyNode::SourceSet, scope, error, call_span, target_name, block);
 
     return Value();
 }
@@ -1364,13 +1356,12 @@ Value builtin_static_library(Scope* scope,
     if (!base_scope)
         base_scope = scope;
 
-    BuildRoot* root = base_scope->get_build_root();
-    if (!root) {
+    if (!base_scope->is_build_root()) {
         *error = Error(call_span, "Not valid from an import", "You can only create build nodes inside a build root");
         return Value();
     }
 
-    do_build_node(DependencyNode::StaticLibrary, root, scope, error, call_span, target_name, block);
+    do_build_node(DependencyNode::StaticLibrary, scope, error, call_span, target_name, block);
 
     return Value();
 }
@@ -1453,8 +1444,7 @@ Value builtin_target(Scope* scope,
     if (!base_scope)
         base_scope = scope;
 
-    BuildRoot* root = base_scope->get_build_root();
-    if (!root) {
+    if (!base_scope->is_build_root()) {
         *error = Error(call_span, "Not valid from an import", "You can only create build nodes inside a build root");
         return Value();
     }
@@ -1464,7 +1454,7 @@ Value builtin_target(Scope* scope,
         return Value();
     }
     
-    do_build_node(node_type, root, scope, error, call_span, target_name, block);
+    do_build_node(node_type, scope, error, call_span, target_name, block);
 
 
     return Value();
@@ -1599,8 +1589,7 @@ Value FunctionCallNode::evaluate(Scope* scope, Error* error) const {
         if (!base_scope)
             base_scope = scope;
 
-        BuildRoot* root = base_scope->get_build_root();
-        if (!root) {
+        if (!base_scope->is_build_root()) {
             *error = Error(call_span, "Not valid from an import", "You can only create build nodes inside a build root");
             return Value();
         }

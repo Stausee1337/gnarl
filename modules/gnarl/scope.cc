@@ -8,24 +8,30 @@
 
 namespace gnarl {
 
-Scope::Scope(const Scope* globals, const SourceFile* file)
+Scope::Scope(const Scope* globals, const SourceFile* file, BuildRoot* build_root)
     : m_file(file),
+    m_build_root(build_root),
     m_const_parent(globals)
 {
-    if (m_file->origin() == SourceFile::BuildRoot)
-        m_build_root = std::make_unique<BuildRoot>().release();
 }
 
 Scope::Scope(Scope* parent) : m_mutable_parent(parent)
 {
     if (parent->m_file)
         m_file = parent->m_file;
+    if (parent->m_build_root)
+        m_build_root = parent->m_build_root;
 }
 
 Scope::Scope(const Scope* parent, Scope* base_scope) : m_const_parent(parent)
 {
     if (parent->m_file)
         m_file = parent->m_file;
+    if (parent->m_build_root)
+        m_build_root = parent->m_build_root;
+    if (!m_build_root && base_scope && base_scope->m_build_root)
+        m_build_root = base_scope->m_build_root;
+
     if (!base_scope) {
         m_base_scope = parent->m_base_scope;
         return;
@@ -221,14 +227,6 @@ const Template* Scope::get_template(std::string_view name) const {
 void Scope::add_template(std::unique_ptr<Template> templ) {
     const Template* ptr = templ.release();
     m_templates.insert(std::pair(std::string_view(ptr->name().data(), ptr->name().size()), ptr));
-}
-
-BuildRoot* Scope::get_build_root() const {
-    if (m_build_root)
-        return m_build_root;
-    if (parent())
-        return parent()->get_build_root();
-    return nullptr;
 }
 
 void Scope::add_attribute(const Scope::AttributeKey<>* key) {

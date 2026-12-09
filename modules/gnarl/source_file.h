@@ -3,11 +3,13 @@
 
 #include <string>
 #include <vector>
+#include <memory>
 #include "gnarl/path_io.h"
 
 namespace gnarl {
 
 class Error;
+class BaseNode;
 
 class SourceFile final {
 public:
@@ -25,7 +27,7 @@ public:
     SourceFile(SourceFile&&) = default;
     SourceFile& operator=(SourceFile&&) = default;
 
-    static const SourceFile* load(Origin type, PathView path, Error* error);
+    static std::unique_ptr<SourceFile> load(Origin type, PathView path, Error* error);
 
     bool is_empty() const {
         return m_source.empty();
@@ -35,6 +37,8 @@ public:
     const Path& path() const { return m_path; }
     Origin origin() const { return m_origin; }
 
+    std::unique_ptr<BaseNode> parse(Error* error) const;
+
     std::string_view get_line(size_t lineno) const;
 
 private:
@@ -43,7 +47,7 @@ private:
     Origin m_origin;
     Path m_path;
     std::string m_source;
-    std::vector<size_t> m_lines; 
+    std::vector<size_t> m_lines;
 };
 
 std::string read_entire_file(const char* filename, Error* error);

@@ -23,28 +23,24 @@ public:
         std::string source_dir;
     };
 
-    Workspace(Options options);
+    static Workspace* create(Options options, Error* error);
+    static void destroy(Workspace* workspace);
     static Workspace* current();
 
-    Scope* globals() const { return m_globals; }
+    Scope* globals() const { return m_globals.get(); }
     const Path& source_dir() const { return m_source_dir; }
 
-    const Scope* import_from(PathView path,
-                             const Scope* scope,
-                             const Span& value_span,
-                             const Span& call_span,
-                             Error* error);
-
-    std::unique_ptr<Scope> run_file(const SourceFile* file, Error* error);
+    const SourceFile* get_or_load_source_file(SourceFile::Origin origin, PathView path, Error* error);
 
 private:
+    Workspace(Options options);
+
     Path m_source_dir;
 
     // contians all global variables
-    Scope* m_globals;
+    std::unique_ptr<Scope> m_globals;
 
-    using ImportCache = std::unordered_map<PathView, const Scope*>;
-    ImportCache m_import_cache;
+    std::unordered_map<Path, std::unique_ptr<SourceFile>, PathHash, PathEq> m_source_file_cache;
 };
 
 }

@@ -2,6 +2,7 @@
 #include "basic/assertions.h"
 #include "gnarl/source_file.h"
 #include "gnarl/error.h"
+#include "gnarl/parser.h"
 
 namespace gnarl {
 
@@ -12,11 +13,11 @@ SourceFile::SourceFile(Origin origin, Path path, std::string source)
     analyze_lines();
 }
 
-const SourceFile* SourceFile::load(Origin origin, PathView path, Error* error) {
+std::unique_ptr<SourceFile> SourceFile::load(Origin origin, PathView path, Error* error) {
     std::string data = read_entire_file(normalize(path).c_str(), error);
     if (error->has_error())
         return nullptr;
-    return new SourceFile(origin, Path(path), data);
+    return std::make_unique<SourceFile>(origin, Path(path), data);
 }
 
 std::string_view SourceFile::get_line(size_t lineno) const {
@@ -40,6 +41,18 @@ std::string_view SourceFile::get_line(size_t lineno) const {
     }
 
     return view;
+}
+
+std::unique_ptr<BaseNode> SourceFile::parse(Error* error) const {
+    std::vector<Token> tokens = Lexer::lex_to_buffer(this, error);
+    if (error->has_error())
+        return nullptr;
+
+    std::unique_ptr<BaseNode> root = Parser::parse(tokens, error);
+    if (error->has_error())
+        return nullptr;
+
+    return root;
 }
 
 void SourceFile::analyze_lines() {

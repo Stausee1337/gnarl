@@ -41,22 +41,6 @@ protected:
     Span m_span;
 };
 
-class BuildRoot final {
-public:
-    template<typename T>
-    requires std::is_base_of_v<DependencyNode, T>
-    void add_node(DependencyNode::Type type, std::string_view label, Scope* scope, Span origin, Error* error) {
-        std::unique_ptr<T> node = T::create(type, label, scope, origin, error);
-        if (error->has_error())
-            return;
-        m_nodes.push_back(std::move(node));
-    }
-
-
-private:
-    std::vector<std::unique_ptr<DependencyNode>> m_nodes;
-};
-
 struct CommonFlags {
     std::vector<Spanned<std::string>> m_asmflags;
     std::vector<Spanned<std::string>> m_cflags;

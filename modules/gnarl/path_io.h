@@ -124,6 +124,38 @@ private:
     const char* m_data;
 };
 
+struct PathHash {
+    using is_transparent = void;
+
+    size_t operator()(const Path& path) const {
+        return std::hash<std::string_view>()(path.string());
+    }
+
+    size_t operator()(PathView path) const {
+        return std::hash<std::string_view>()(path.string());
+    }
+};
+
+struct PathEq {
+    using is_transparent = void;
+
+    bool operator()(const Path& lhs, const Path& rhs) const {
+        return lhs.string() == rhs.string();
+    }
+
+    bool operator()(const Path& lhs, PathView rhs) const {
+        return lhs.string() == rhs.string();
+    }
+
+    bool operator()(PathView lhs, const Path& rhs) const {
+        return lhs.string() == rhs.string();
+    }
+
+    bool operator()(PathView lhs, PathView rhs) const {
+        return lhs == rhs;
+    }
+};
+
 template<typename T>
 concept PathLike = std::convertible_to<T, PathView>;
 
