@@ -19,6 +19,7 @@ static_library(
         'modules/gnarl/lexer.cc',
         'modules/gnarl/parser.cc',
         'modules/gnarl/nodes.cc',
+        'modules/gnarl/build_nodes.cc',
         'modules/gnarl/value.cc',
         'modules/gnarl/scope.cc',
         'modules/gnarl/evaluate.cc',

@@ -106,13 +106,58 @@ const std::string_view block_type_names[] = {
     "static_library"
 };
 
+uint32_t gnu_hash(std::string_view str) {
+    uint32_t h = 5381;
+    for (char c : str)
+        h = (h << 5) + h + static_cast<uint8_t>(c);
+    return h;
+}
+
 void do_build_node(DependencyNode::Type type, BuildRoot* build_root, Scope* scope, Error* error, Span span, std::string_view target_name, const BlockNode& block) {
+    // TODO: figure out how to not that for config nodes, since they are nestable
     NonNestableBlockScope _nnb_scope(block_type_names[static_cast<int>(type)], span, scope, error);
 
     std::unique_ptr<Scope> owned_scope = std::make_unique<Scope>(scope);
     block.evaluate_in_scope(owned_scope.get(), error);
     if (error->has_error())
         return;
+
+    // build_root->add_node<type>(*owned_scope.get(), error);
+    switch (type) {
+        case DependencyNode::Type::Config:
+            build_root->add_node<ConfigNode>(type, target_name, owned_scope.get(), span, error); 
+            break;
+        case DependencyNode::Type::Action:
+            build_root->add_node<ActionNode>(type, target_name, owned_scope.get(), span, error);
+            break;
+        case DependencyNode::Type::ActionForeach:
+            build_root->add_node<ActionNode>(type, target_name, owned_scope.get(), span, error); 
+            break;
+        case DependencyNode::Type::Copy:
+            build_root->add_node<CopyNode>(type, target_name, owned_scope.get(), span, error); 
+            break;
+        case DependencyNode::Type::Executable:
+            build_root->add_node<CTargetNode>(type, target_name, owned_scope.get(), span, error);
+            break;
+        case DependencyNode::Type::GeneratedFile:
+            build_root->add_node<GeneratedFileNode>(type, target_name, owned_scope.get(), span, error);
+            break;
+        case DependencyNode::Type::Group:
+            build_root->add_node<GroupNode>(type, target_name, owned_scope.get(), span, error); 
+            break;
+        case DependencyNode::Type::LoadableModule:
+            build_root->add_node<LoadableModuleNode>(type, target_name, owned_scope.get(), span, error);
+            break;
+        case DependencyNode::Type::SharedLibrary:
+            build_root->add_node<CTargetNode>(type, target_name, owned_scope.get(), span, error);
+            break;
+        case DependencyNode::Type::SourceSet:
+            build_root->add_node<SourceSetNode>(type, target_name, owned_scope.get(), span, error);
+            break;
+        case DependencyNode::Type::StaticLibrary:
+            build_root->add_node<CTargetNode>(type, target_name, owned_scope.get(), span, error);
+            break;
+    }
 
 }
 

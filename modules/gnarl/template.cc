@@ -16,27 +16,6 @@ Template::Template(std::string name, Scope* scope, Span span, const BlockNode* b
 }
 
 void Template::invoke(Scope* base_scope, const BlockNode& block, std::string target_name, const Span& span, Error* error) const {
-    {
-        const SourceFile* file = base_scope->file();
-        const Position& position = span.start();
-
-        if (file == nullptr) {
-            print("at unknown: invoke template {} with target name {}\n",
-                  position.lineno(),
-                  position.column(),
-                  m_name,
-                  target_name
-            );
-        } else {
-            print("at {}:{}:{}: invoke template {} with target name {}\n",
-                  file->path().string(),
-                  position.lineno(),
-                  position.column(),
-                  m_name,
-                  target_name
-            );
-        }
-    }
     // TODO: call tracing
     std::unique_ptr<Scope> invoker_scope = std::make_unique<Scope>(base_scope);
     block.evaluate_in_scope(invoker_scope.get(), error);
