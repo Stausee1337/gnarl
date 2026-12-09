@@ -29,7 +29,7 @@ public:
         std::vector<std::string> exclude_list{};
     };
 
-    Scope(const Scope* globals, const SourceFile* file, BuildRoot* build_root);
+    Scope(const Scope& globals, const SourceFile& file, BuildRoot* build_root);
 
     Scope(Scope* parent);
     Scope(const Scope* parent, Scope* base_scope = nullptr);
@@ -41,7 +41,7 @@ public:
     // NOTE: detatch_from_parent must not be used with `FileScope`s
     void detatch_from_parent();
 
-    void merge_into(Scope* scope, MergeOptions options, const Span& error_span, Error* error) const;
+    void merge_into(Scope& scope, MergeOptions options, const Span& error_span, Error* error) const;
     std::unique_ptr<Scope> make_closure() const;
 
     bool has_value(std::string_view name) const;
@@ -61,8 +61,8 @@ public:
         return m_templates;
     }
 
-    BuildRoot* build_root() const { return m_build_root; }
-    bool is_build_root() const { return m_file->origin() == SourceFile::BuildRoot; }
+    BuildRoot& build_root() const;
+    bool is_build_root() const { return file().origin() == SourceFile::BuildRoot; }
 
     void add_attribute(const AttributeKey<>* key);
 
@@ -79,7 +79,7 @@ public:
 
     bool query_attribute(const AttributeKey<>* key) const;
 
-    const SourceFile* file() const { return m_file; }
+    const SourceFile& file() const;
     Scope* base_scope() const { return m_base_scope; }
 
 private:

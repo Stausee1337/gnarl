@@ -5,17 +5,18 @@ namespace gnarl {
 
 
 std::unique_ptr<BuildRoot> BuildRoot::create(Workspace& workspace, PathView path, Error* error) {
-    const SourceFile* source_file = workspace.get_or_load_source_file(SourceFile::BuildRoot, path, error);
+    const SourceFile* maybe_source_file = workspace.get_or_load_source_file(SourceFile::BuildRoot, path, error);
     if (error->has_error())
         return nullptr;
-    DCHECK(source_file);
+    DCHECK(maybe_source_file);
+    const SourceFile& source_file = *maybe_source_file;
 
-    std::unique_ptr<BaseNode> body = source_file->parse(error);
+    std::unique_ptr<BaseNode> body = source_file.parse(error);
     if (error->has_error())
         return nullptr;
 
     std::unique_ptr<BuildRoot> build_root = std::make_unique<BuildRoot>(workspace, BuildRoot::SourceFileData{
-        .file = *source_file,
+        .file = source_file,
         .scope = nullptr,
         .body = std::move(body)
     });
@@ -33,8 +34,8 @@ const Scope* BuildRoot::import_from(PathView path,
                                     const Span& value_span,
                                     const Span& call_span,
                                     Error* error) {
-    const SourceFile* source_file = scope->file();
-    PathView current_dir = source_file->path().parent();
+    const SourceFile& source_file = scope->file();
+    PathView current_dir = source_file.path().parent();
     Path file_path = resolve_unique(path, current_dir);
 
     auto entry = m_import_cache.find(file_path);
@@ -51,7 +52,7 @@ const Scope* BuildRoot::import_from(PathView path,
     if (error->has_error())
         return nullptr;
 
-    std::unique_ptr<Scope> owned_scope = std::make_unique<Scope>(m_workspace.globals(), &import_file, this);
+    std::unique_ptr<Scope> owned_scope = std::make_unique<Scope>(m_workspace.globals(), import_file, this);
     body->evaluate(owned_scope.get(), error);
     if (error->has_error())
         return nullptr;

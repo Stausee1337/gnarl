@@ -29,6 +29,8 @@ public:
                              const Span& call_span,
                              Error* error);
 
+    Scope& owned_scope() { return *m_file_data.scope; }
+
     struct SourceFileData {
         const SourceFile& file;
         std::unique_ptr<Scope> scope;

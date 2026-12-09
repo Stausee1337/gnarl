@@ -8,30 +8,18 @@
 
 namespace gnarl {
 
-Scope::Scope(const Scope* globals, const SourceFile* file, BuildRoot* build_root)
-    : m_file(file),
+Scope::Scope(const Scope& globals, const SourceFile& file, BuildRoot* build_root)
+    : m_file(&file),
     m_build_root(build_root),
-    m_const_parent(globals)
+    m_const_parent(&globals)
 {
 }
 
 Scope::Scope(Scope* parent) : m_mutable_parent(parent)
-{
-    if (parent->m_file)
-        m_file = parent->m_file;
-    if (parent->m_build_root)
-        m_build_root = parent->m_build_root;
-}
+{ }
 
 Scope::Scope(const Scope* parent, Scope* base_scope) : m_const_parent(parent)
 {
-    if (parent->m_file)
-        m_file = parent->m_file;
-    if (parent->m_build_root)
-        m_build_root = parent->m_build_root;
-    if (!m_build_root && base_scope && base_scope->m_build_root)
-        m_build_root = base_scope->m_build_root;
-
     if (!base_scope) {
         m_base_scope = parent->m_base_scope;
         return;
@@ -119,7 +107,7 @@ bool Scope::equals_current_values(const Scope& other) const {
     return true;
 }
 
-void Scope::merge_into(Scope* scope, MergeOptions options, const Span& error_span, Error* error) const {
+void Scope::merge_into(Scope& scope, MergeOptions options, const Span& error_span, Error* error) const {
     std::vector<std::string> exclude_list = options.exclude_list;
 
     std::string clobber_kind = std::string(options.disallow_clobbering);
@@ -136,7 +124,7 @@ void Scope::merge_into(Scope* scope, MergeOptions options, const Span& error_spa
 
         if (!options.disallow_clobbering.empty()) {
             Value our_value;
-            if (scope->has_value(p.first) && (our_value = *scope->get_value(p.first, false)) != p.second.value) {
+            if (scope.has_value(p.first) && (our_value = *scope.get_value(p.first, false)) != p.second.value) {
                 *error = Error(error_span,
                                "Value collision",
                                "This " + clobber_kind + " contains \"" + std::string(p.first) + "\"");
@@ -156,9 +144,9 @@ void Scope::merge_into(Scope* scope, MergeOptions options, const Span& error_spa
             }
         }
 
-        scope->set_value(p.first, Value(p.second.value));
+        scope.set_value(p.first, Value(p.second.value));
         if (options.mark_as_used)
-            scope->mark_as_used(p.first);
+            scope.mark_as_used(p.first);
     }
 
     for (const auto& p : m_templates) {
@@ -174,7 +162,7 @@ void Scope::merge_into(Scope* scope, MergeOptions options, const Span& error_spa
 
         if (!options.disallow_clobbering.empty()) {
             const Template* our_template;
-            if ((our_template = scope->get_template(p.first)) != nullptr && our_template != p.second) {
+            if ((our_template = scope.get_template(p.first)) != nullptr && our_template != p.second) {
                 *error = Error(error_span,
                                "Template collision",
                                "This " + clobber_kind + " contains a template \"" + std::string(p.first) + "\"");
@@ -191,7 +179,7 @@ void Scope::merge_into(Scope* scope, MergeOptions options, const Span& error_spa
             }
         }
 
-        scope->m_templates.insert(std::pair(std::string_view(p.first), p.second));
+        scope.m_templates.insert(std::pair(std::string_view(p.first), p.second));
     }
 }
 
@@ -205,14 +193,32 @@ std::unique_ptr<Scope> Scope::make_closure() const {
     else
         ABORT("parentless scope in make_closure");
 
-    if (m_file)
-        closured->m_file = m_file;
+    closured->m_file = &file();
+    closured->m_build_root = &build_root();
 
     Error error;
-    merge_into(closured.get(), MergeOptions{}, Span(), &error);
+    merge_into(*closured.get(), MergeOptions{}, Span(), &error);
     DCHECK(!error.has_error());
 
     return closured;
+}
+
+BuildRoot& Scope::build_root() const {
+    if (m_build_root)
+        return *m_build_root;
+    if (parent())
+        return parent()->build_root();
+    if (base_scope())
+        return base_scope()->build_root();
+    ABORT("Scope::build_root() called on a scope with no build root");
+}
+
+const SourceFile& Scope::file() const {
+    if (m_file)
+        return *m_file;
+    if (parent())
+        return parent()->file();
+    ABORT("Scope::file() called on a scope with no file");
 }
 
 const Template* Scope::get_template(std::string_view name) const {

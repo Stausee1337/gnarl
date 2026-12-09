@@ -5,6 +5,7 @@
 #include "gnarl/workspace.h"
 #include "gnarl/lexer.h"
 #include "gnarl/parser.h"
+#include "gnarl/build_root.h"
 
 namespace gnarl {
 
@@ -15,28 +16,24 @@ Workspace::Workspace(Workspace::Options options)
 
 Workspace* Workspace::create(Workspace::Options options, Error* error) {
     Workspace* workspace = new Workspace(options);
-
-    PathView make_globals = "//make_globals.gn";
-    Path normalized;
+ 
     {
         Workspace::Context ctx(workspace); // FIXME: this is terrible
-        normalized = normalize(make_globals);
-
-        if (pathexists(normalized)) {
-            const SourceFile* mg = workspace->get_or_load_source_file(SourceFile::Other, normalized, error);
-            if (mg) {
-                BaseNode* body = mg->parse(error).release(); // TODO: fix memory leak
-                std::unique_ptr<Scope> scope = std::make_unique<Scope>(workspace->globals(), mg, nullptr);
-                body->evaluate(scope.get(), error);
-
-                if (!error->has_error()) {
-                    Scope* globals = workspace->globals();
-                    scope->merge_into(globals, Scope::MergeOptions{}, Span(), error);
-                }
-            }
+        Path gnarlfile = normalize("//.gnarl");
+        if (!pathexists(gnarlfile)) {
+            *error = Error(Span(), "Missing .gnarl file in source directory", "Please create a .gnarl file in the source directory");
+            delete workspace;
+            return nullptr;
         }
-    }
 
+        workspace->m_initialization_root = BuildRoot::create(*workspace, gnarlfile, error);
+        if (error->has_error()) {
+            delete workspace;
+            return nullptr;
+        }
+        Scope& globals = workspace->globals();
+        workspace->m_initialization_root->owned_scope().merge_into(globals, Scope::MergeOptions{}, Span(), error);
+    }
 
     return workspace;
 }

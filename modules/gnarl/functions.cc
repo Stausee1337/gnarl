@@ -118,7 +118,7 @@ void do_build_node(DependencyNode::Type type, Scope* scope, Error* error, Span s
     // TODO: figure out how to not that for config nodes, since they are nestable
     NonNestableBlockScope _nnb_scope(block_type_names[static_cast<int>(type)], span, scope, error);
 
-    BuildRoot* build_root = scope->build_root();
+    BuildRoot& build_root = scope->build_root();
     std::unique_ptr<Scope> owned_scope = std::make_unique<Scope>(scope);
     block.evaluate_in_scope(owned_scope.get(), error);
     if (error->has_error())
@@ -127,37 +127,37 @@ void do_build_node(DependencyNode::Type type, Scope* scope, Error* error, Span s
     // build_root->add_node<type>(*owned_scope.get(), error);
     switch (type) {
         case DependencyNode::Type::Config:
-            build_root->add_node<ConfigNode>(type, target_name, owned_scope.get(), span, error); 
+            build_root.add_node<ConfigNode>(type, target_name, owned_scope.get(), span, error); 
             break;
         case DependencyNode::Type::Action:
-            build_root->add_node<ActionNode>(type, target_name, owned_scope.get(), span, error);
+            build_root.add_node<ActionNode>(type, target_name, owned_scope.get(), span, error);
             break;
         case DependencyNode::Type::ActionForeach:
-            build_root->add_node<ActionNode>(type, target_name, owned_scope.get(), span, error); 
+            build_root.add_node<ActionNode>(type, target_name, owned_scope.get(), span, error); 
             break;
         case DependencyNode::Type::Copy:
-            build_root->add_node<CopyNode>(type, target_name, owned_scope.get(), span, error); 
+            build_root.add_node<CopyNode>(type, target_name, owned_scope.get(), span, error); 
             break;
         case DependencyNode::Type::Executable:
-            build_root->add_node<CTargetNode>(type, target_name, owned_scope.get(), span, error);
+            build_root.add_node<CTargetNode>(type, target_name, owned_scope.get(), span, error);
             break;
         case DependencyNode::Type::GeneratedFile:
-            build_root->add_node<GeneratedFileNode>(type, target_name, owned_scope.get(), span, error);
+            build_root.add_node<GeneratedFileNode>(type, target_name, owned_scope.get(), span, error);
             break;
         case DependencyNode::Type::Group:
-            build_root->add_node<GroupNode>(type, target_name, owned_scope.get(), span, error); 
+            build_root.add_node<GroupNode>(type, target_name, owned_scope.get(), span, error); 
             break;
         case DependencyNode::Type::LoadableModule:
-            build_root->add_node<LoadableModuleNode>(type, target_name, owned_scope.get(), span, error);
+            build_root.add_node<LoadableModuleNode>(type, target_name, owned_scope.get(), span, error);
             break;
         case DependencyNode::Type::SharedLibrary:
-            build_root->add_node<CTargetNode>(type, target_name, owned_scope.get(), span, error);
+            build_root.add_node<CTargetNode>(type, target_name, owned_scope.get(), span, error);
             break;
         case DependencyNode::Type::SourceSet:
-            build_root->add_node<SourceSetNode>(type, target_name, owned_scope.get(), span, error);
+            build_root.add_node<SourceSetNode>(type, target_name, owned_scope.get(), span, error);
             break;
         case DependencyNode::Type::StaticLibrary:
-            build_root->add_node<CTargetNode>(type, target_name, owned_scope.get(), span, error);
+            build_root.add_node<CTargetNode>(type, target_name, owned_scope.get(), span, error);
             break;
     }
 
@@ -297,7 +297,7 @@ Value builtin_forward_variables_from(Scope* scope, Error* error, const Span& cal
             .skip_private_variables = true,
             .exclude_list = exclude_filter,
         };
-        from_scope.merge_into(scope, options, call_span, error);
+        from_scope.merge_into(*scope, options, call_span, error);
         return Value();
     }
 
@@ -335,7 +335,7 @@ Value get_path_info_impl(Scope* scope, std::span<const std::string> paths, PathI
     auto get_current_dir = [&currdir_cache, scope]() -> PathView {
         if (currdir_cache.has_value())
             return currdir_cache.value();
-        currdir_cache = scope->file()->path();
+        currdir_cache = scope->file().path();
         return currdir_cache.value();
     };
 
@@ -461,7 +461,7 @@ Value builtin_import(Scope* scope, Error* error, const Span& call_span, const st
 
     Span span = path_value.origin() ? *path_value.origin() : call_span;
 
-    const Scope* import_scope = scope->build_root()->import_from(path, scope, span, call_span, error);
+    const Scope* import_scope = scope->build_root().import_from(path, scope, span, call_span, error);
     if (error->has_error()) 
         return Value();
 
@@ -470,7 +470,7 @@ Value builtin_import(Scope* scope, Error* error, const Span& call_span, const st
         .skip_private_variables = true,
         .disallow_clobbering = "import"
     };
-    import_scope->merge_into(scope, options, call_span, error);
+    import_scope->merge_into(*scope, options, call_span, error);
 
     return Value();
 }
@@ -671,7 +671,7 @@ Value builtin_rebase_path(Scope* scope, Error* error, const Span& call_span, con
     if (current_base_path.is_absolute() || current_base_path.is_source_absolute())
         current_base_path = normalize(current_base_path);
     else {
-        Path absolute = Path(scope->file()->path().parent());
+        Path absolute = Path(scope->file().path().parent());
         absolute += current_base_path;
         current_base_path = normalize(absolute);
     }
@@ -791,7 +791,7 @@ Value builtin_path_exists(Scope* scope, Error* error, const Span& call_span, con
         return Value();
     const std::string& path = path_value.as_string();
 
-    const Path& current_dir = scope->file()->path();
+    const Path& current_dir = scope->file().path();
 
     Path resolved_path = resolve_unique(path, current_dir);
 
