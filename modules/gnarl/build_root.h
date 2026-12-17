@@ -4,7 +4,6 @@
 
 #include <string>
 #include <memory>
-#include <type_traits>
 #include "gnarl/build_nodes.h"
 #include "gnarl/workspace.h"
 
@@ -14,19 +13,16 @@ class BuildRoot final {
 public:
     static std::unique_ptr<BuildRoot> create(Workspace& workspace, PathView path, Error* error);
 
-    template<typename T>
-    requires std::is_base_of_v<DependencyNode, T>
-    void add_node(DependencyNode::Type type, std::string_view label, Scope* scope, Span origin, Error* error) {
-        auto found = m_nodes.find(std::string(label));
+    void add_node(std::unique_ptr<DependencyNode> node, Error* error) {
+        auto found = m_nodes.find(std::string(node->label()));
         if (found != m_nodes.end()) {
-            *error = Error(origin, "Duplicate node label '" + std::string(label) + "'", "The label '" + std::string(label) + "' is already defined in this build root. Node labels must be unique within a build root.");
+            *error = Error(node->span(),
+                           "Duplicate node label '" + node->label() + "'",
+                           "The label '" + node->label() + "' is already defined in this build root. Node labels must be unique within a build root.");
             return;
         }
 
-        std::unique_ptr<T> node = T::create(type, label, scope, origin, error);
-        if (error->has_error())
-            return;
-        m_nodes.emplace(std::string(label), std::move(node));
+        m_nodes.emplace(node->label(), std::move(node));
     }
 
     const Scope* import_from(PathView path,

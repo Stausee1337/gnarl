@@ -94,7 +94,6 @@ private:
 };
 
 const std::string_view block_type_names[] = {
-    "config",
     "action",
     "action_foreach",
     "copy",
@@ -114,9 +113,10 @@ uint32_t gnu_hash(std::string_view str) {
     return h;
 }
 
-void do_build_node(DependencyNode::Type type, Scope* scope, Error* error, Span span, std::string_view target_name, const BlockNode& block) {
-    // TODO: figure out how to not that for config nodes, since they are nestable
+void do_build_node(TargetNode::Type type, Scope* scope, Error* error, Span span, std::string_view target_name, const BlockNode& block) {
     NonNestableBlockScope _nnb_scope(block_type_names[static_cast<int>(type)], span, scope, error);
+    if (error->has_error())
+        return;
 
     BuildRoot& build_root = scope->build_root();
     std::unique_ptr<Scope> owned_scope = std::make_unique<Scope>(scope);
@@ -124,43 +124,29 @@ void do_build_node(DependencyNode::Type type, Scope* scope, Error* error, Span s
     if (error->has_error())
         return;
 
-    // build_root->add_node<type>(*owned_scope.get(), error);
-    switch (type) {
-        case DependencyNode::Type::Config:
-            build_root.add_node<ConfigNode>(type, target_name, owned_scope.get(), span, error); 
-            break;
-        case DependencyNode::Type::Action:
-            build_root.add_node<ActionNode>(type, target_name, owned_scope.get(), span, error);
-            break;
-        case DependencyNode::Type::ActionForeach:
-            build_root.add_node<ActionNode>(type, target_name, owned_scope.get(), span, error); 
-            break;
-        case DependencyNode::Type::Copy:
-            build_root.add_node<CopyNode>(type, target_name, owned_scope.get(), span, error); 
-            break;
-        case DependencyNode::Type::Executable:
-            build_root.add_node<CTargetNode>(type, target_name, owned_scope.get(), span, error);
-            break;
-        case DependencyNode::Type::GeneratedFile:
-            build_root.add_node<GeneratedFileNode>(type, target_name, owned_scope.get(), span, error);
-            break;
-        case DependencyNode::Type::Group:
-            build_root.add_node<GroupNode>(type, target_name, owned_scope.get(), span, error); 
-            break;
-        case DependencyNode::Type::LoadableModule:
-            build_root.add_node<LoadableModuleNode>(type, target_name, owned_scope.get(), span, error);
-            break;
-        case DependencyNode::Type::SharedLibrary:
-            build_root.add_node<CTargetNode>(type, target_name, owned_scope.get(), span, error);
-            break;
-        case DependencyNode::Type::SourceSet:
-            build_root.add_node<SourceSetNode>(type, target_name, owned_scope.get(), span, error);
-            break;
-        case DependencyNode::Type::StaticLibrary:
-            build_root.add_node<CTargetNode>(type, target_name, owned_scope.get(), span, error);
-            break;
-    }
+    std::unique_ptr<TargetNode> node = parse_target_node(
+        type, target_name, owned_scope.get(), span, error);
+    if (error->has_error())
+        return;
+    build_root.add_node(std::move(node), error);
+}
 
+void do_config_node(Scope* scope,
+                    Error* error,
+                    Span span,
+                    std::string_view target_name,
+                    const BlockNode& block) {
+    BuildRoot& build_root = scope->build_root();
+    std::unique_ptr<Scope> owned_scope = std::make_unique<Scope>(scope);
+    block.evaluate_in_scope(owned_scope.get(), error);
+    if (error->has_error())
+        return;
+
+    std::unique_ptr<ConfigNode> node = parse_config_node(
+        target_name, owned_scope.get(), span, error);
+    if (error->has_error())
+        return;
+    build_root.add_node(std::move(node), error);
 }
 
 Value builtin_assert(Scope* scope, Error* error, const Span& call_span, const std::vector<Value>& args) {
@@ -1091,7 +1077,7 @@ Value builtin_action(Scope* scope,
         return Value();
     }
 
-    do_build_node(DependencyNode::Action, scope, error, call_span, target_name, block);
+    do_build_node(TargetNode::Action, scope, error, call_span, target_name, block);
 
     return Value();
 }
@@ -1118,7 +1104,7 @@ Value builtin_action_foreach(Scope* scope,
         return Value();
     }
 
-    do_build_node(DependencyNode::ActionForeach, scope, error, call_span, target_name, block);
+    do_build_node(TargetNode::ActionForeach, scope, error, call_span, target_name, block);
 
     return Value();
 }
@@ -1145,7 +1131,7 @@ Value builtin_config(Scope* scope,
         return Value();
     }
 
-    do_build_node(DependencyNode::Config, scope, error, call_span, target_name, block);
+    do_config_node(scope, error, call_span, target_name, block);
 
     return Value();
 }
@@ -1172,7 +1158,7 @@ Value builtin_copy(Scope* scope,
         return Value();
     }
 
-    do_build_node(DependencyNode::Copy, scope, error, call_span, target_name, block);
+    do_build_node(TargetNode::Copy, scope, error, call_span, target_name, block);
 
     return Value();
 }
@@ -1199,7 +1185,7 @@ Value builtin_executable(Scope* scope,
         return Value();
     }
 
-    do_build_node(DependencyNode::Executable, scope, error, call_span, target_name, block);
+    do_build_node(TargetNode::Executable, scope, error, call_span, target_name, block);
 
     return Value();
 }
@@ -1226,7 +1212,7 @@ Value builtin_generated_file(Scope* scope,
         return Value();
     }
 
-    do_build_node(DependencyNode::GeneratedFile, scope, error, call_span, target_name, block);
+    do_build_node(TargetNode::GeneratedFile, scope, error, call_span, target_name, block);
 
     return Value();
 }
@@ -1253,7 +1239,7 @@ Value builtin_group(Scope* scope,
         return Value();
     }
 
-    do_build_node(DependencyNode::Group, scope, error, call_span, target_name, block);
+    do_build_node(TargetNode::Group, scope, error, call_span, target_name, block);
 
     return Value();
 }
@@ -1280,7 +1266,7 @@ Value builtin_loadable_module(Scope* scope,
         return Value();
     }
 
-    do_build_node(DependencyNode::LoadableModule, scope, error, call_span, target_name, block);
+    do_build_node(TargetNode::LoadableModule, scope, error, call_span, target_name, block);
 
     return Value();
 }
@@ -1307,7 +1293,7 @@ Value builtin_shared_library(Scope* scope,
         return Value();
     }
 
-    do_build_node(DependencyNode::SharedLibrary, scope, error, call_span, target_name, block);
+    do_build_node(TargetNode::SharedLibrary, scope, error, call_span, target_name, block);
 
     return Value();
 }
@@ -1334,7 +1320,7 @@ Value builtin_source_set(Scope* scope,
         return Value();
     }
 
-    do_build_node(DependencyNode::SourceSet, scope, error, call_span, target_name, block);
+    do_build_node(TargetNode::SourceSet, scope, error, call_span, target_name, block);
 
     return Value();
 }
@@ -1361,7 +1347,7 @@ Value builtin_static_library(Scope* scope,
         return Value();
     }
 
-    do_build_node(DependencyNode::StaticLibrary, scope, error, call_span, target_name, block);
+    do_build_node(TargetNode::StaticLibrary, scope, error, call_span, target_name, block);
 
     return Value();
 }
@@ -1409,28 +1395,28 @@ Value builtin_target(Scope* scope,
     // TODO: check that the target type is valid (i.e. is in the list of known target types)
 
     const Template* tmpl = scope->get_template(target_type);
-    DependencyNode::Type node_type;
+    TargetNode::Type node_type;
     if (!tmpl) {
         if (target_type == "action")
-            node_type = DependencyNode::Type::Action;
+            node_type = TargetNode::Type::Action;
         else if (target_type == "action_foreach")
-            node_type = DependencyNode::Type::ActionForeach;
+            node_type = TargetNode::Type::ActionForeach;
         else if (target_type == "copy")
-            node_type = DependencyNode::Type::Copy;
+            node_type = TargetNode::Type::Copy;
         else if (target_type == "executable")
-            node_type = DependencyNode::Type::Executable;
+            node_type = TargetNode::Type::Executable;
         else if (target_type == "generated_file")
-            node_type = DependencyNode::Type::GeneratedFile;
+            node_type = TargetNode::Type::GeneratedFile;
         else if (target_type == "group")
-            node_type = DependencyNode::Type::Group;
+            node_type = TargetNode::Type::Group;
         else if (target_type == "loadable_module")
-            node_type = DependencyNode::Type::LoadableModule;
+            node_type = TargetNode::Type::LoadableModule;
         else if (target_type == "static_library")
-            node_type = DependencyNode::Type::StaticLibrary;
+            node_type = TargetNode::Type::StaticLibrary;
         else if (target_type == "source_set")
-            node_type = DependencyNode::Type::SourceSet;
+            node_type = TargetNode::Type::SourceSet;
         else if (target_type == "shared_library")
-            node_type = DependencyNode::Type::SharedLibrary;
+            node_type = TargetNode::Type::SharedLibrary;
         else {
             *error = Error(target_type_value.origin() ? *target_type_value.origin() : call_span,
                            "Unknown target type",

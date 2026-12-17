@@ -1,42 +1,29 @@
-
 #ifndef GNARL_BUILD_NODE_H_
 #define GNARL_BUILD_NODE_H_
 
-#include <string>
 #include <memory>
-#include <type_traits>
+#include <string>
+
+#include "gnarl/error.h"
 #include "gnarl/lexer.h"
 #include "gnarl/scope.h"
-#include "gnarl/error.h"
 
 namespace gnarl {
 
 class DependencyNode {
 public:
-    enum Type : uint8_t {
-        Config,
+    virtual ~DependencyNode() = default;
 
-        Action,
-        ActionForeach,
-        Copy,
-        Executable,
-        GeneratedFile,
-        Group,
-        LoadableModule,
-        SharedLibrary,
-        SourceSet,
-        StaticLibrary,
-
-    };
+    const std::string& label() const { return m_label; }
+    const Span& span() const { return m_span; }
 
 protected:
-    DependencyNode(Type type, std::string label, Span span) 
-        : m_type(type),
-        m_label(label),
-        m_span(span)
+    DependencyNode(std::string label, Span span)
+        : m_label(std::move(label)),
+          m_span(span)
     {}
 
-    Type m_type;
+private:
     std::string m_label;
     Span m_span;
 };
@@ -87,151 +74,121 @@ struct GeneralVars {
     std::vector<Spanned<std::string>> m_visibility;
 };
 
+struct ActionVars {
+    std::vector<Spanned<std::string>> args;
+    std::vector<Spanned<std::string>> bridge_header;
+    Spanned<std::string> depfile = Spanned(std::string());
+    std::vector<Spanned<std::string>> framework_dirs;
+    Spanned<std::string> mnemonic = Spanned(std::string());
+    std::vector<Spanned<std::string>> module_deps;
+    Spanned<std::string> module_name = Spanned(std::string());
+    std::vector<Spanned<std::string>> outputs;
+    std::vector<Spanned<std::string>> pool;
+    std::vector<Spanned<std::string>> public_inputs;
+    std::vector<Spanned<std::string>> response_file_contents;
+    Spanned<std::string> script = Spanned(std::string());
+    std::vector<Spanned<std::string>> sources;
+};
+
+struct CopyVars {
+    std::vector<Spanned<std::string>> outputs;
+    std::vector<Spanned<std::string>> sources;
+};
+
+struct BinaryVars {
+    bool complete_static_lib = false;
+};
+
+struct GeneratedFileVars {
+    Spanned<std::string> contents = Spanned(std::string());
+    std::vector<Spanned<std::string>> data_keys;
+    bool rebase = false;
+    std::vector<Spanned<std::string>> walk_keys;
+    Spanned<std::string> output_conversion = Spanned(std::string());
+    std::vector<Spanned<std::string>> outputs;
+    bool collect_validations_metadata = false;
+    std::vector<Spanned<std::string>> walk_deps;
+    std::vector<Spanned<std::string>> dep_keys;
+};
+
+struct GroupVars {
+    std::vector<Spanned<std::string>> public_inputs;
+};
+
 class ConfigNode final : public DependencyNode {
 public:
-    static std::unique_ptr<ConfigNode> create(DependencyNode::Type type, std::string_view label, Scope* scope, Span origin, Error* error);
-
-    ConfigNode(DependencyNode::Type type, std::string label, Span span)
-        : DependencyNode(type, std::move(label), span)
+    ConfigNode(std::string label, Span span)
+        : DependencyNode(std::move(label), span)
     {}
 
 private:
+    friend std::unique_ptr<ConfigNode> parse_config_node(
+        std::string_view label,
+        Scope* scope,
+        Span origin,
+        Error* error);
+
     CommonFlags m_flags;
     std::vector<Spanned<std::string>> m_configs;
     std::vector<Spanned<std::string>> m_visibility;
 };
 
-class ActionNode final : public DependencyNode {
+class TargetNode final : public DependencyNode {
 public:
-    static std::unique_ptr<ActionNode> create(DependencyNode::Type type, std::string_view label, Scope* scope, Span origin, Error* error);
+    enum Type : uint8_t {
+        Action,
+        ActionForeach,
+        Copy,
+        Executable,
+        GeneratedFile,
+        Group,
+        LoadableModule,
+        SharedLibrary,
+        SourceSet,
+        StaticLibrary,
+    };
 
-    ActionNode(DependencyNode::Type type, std::string label, Span span)
-        : DependencyNode(type, std::move(label), span)
+    TargetNode(Type type, std::string label, Span span)
+        : DependencyNode(std::move(label), span),
+          m_type(type)
     {}
 
+    Type type() const { return m_type; }
 
 private:
-    std::vector<Spanned<std::string>> m_args;
-    std::vector<Spanned<std::string>> m_bridge_header;
-    Spanned<std::string> m_depfile = Spanned(std::string());
-    std::vector<Spanned<std::string>> m_framework_dirs;
-    Spanned<std::string> m_mnemonic = Spanned(std::string());
-    std::vector<Spanned<std::string>> m_module_deps;
-    Spanned<std::string> m_module_name = Spanned(std::string());
-    std::vector<Spanned<std::string>> m_outputs;
-    std::vector<Spanned<std::string>> m_pool;
-    std::vector<Spanned<std::string>> m_public_inputs;
-    std::vector<Spanned<std::string>> m_response_file_contents;
-    Spanned<std::string> m_script = Spanned(std::string());
-    std::vector<Spanned<std::string>> m_sources;
+    friend std::unique_ptr<TargetNode> parse_target_node(
+        TargetNode::Type type,
+        std::string_view label,
+        Scope* scope,
+        Span origin,
+        Error* error);
 
-    CommonFlags m_flags;
-    CommonDeps  m_deps;
-    DependentConfigs m_dependent_configs;
-    GeneralVars m_general;
-};
+    Type m_type;
 
-class CopyNode final : public DependencyNode {
-public:
-    static std::unique_ptr<CopyNode> create(DependencyNode::Type type, std::string_view label, Scope* scope, Span origin, Error* error);
+    ActionVars m_action;
+    CopyVars m_copy;
+    BinaryVars m_binary;
+    GeneratedFileVars m_generated_file;
+    GroupVars m_group;
 
-    CopyNode(DependencyNode::Type type, std::string label, Span span)
-        : DependencyNode(type, std::move(label), span)
-    {}
-
-private:
-    std::vector<Spanned<std::string>> m_sources;
-    std::vector<Spanned<std::string>> m_outputs;
-    CommonDeps m_deps;
-    DependentConfigs m_dependent_configs;
-    GeneralVars m_general;
-};
-
-
-class CTargetNode final : public DependencyNode {
-public:
-    static std::unique_ptr<CTargetNode> create(DependencyNode::Type type, std::string_view label, Scope* scope, Span origin, Error* error);
-
-    CTargetNode(DependencyNode::Type type, std::string label, Span span)
-        : DependencyNode(type, std::move(label), span)
-    {}
-
-private:
-    bool m_complete_static_lib = false;
-    CommonFlags m_flags;
-    CommonDeps  m_deps;
-    DependentConfigs m_dependent_configs;
-    GeneralVars m_general;
-};
-
-class GeneratedFileNode final : public DependencyNode {
-public:
-    static std::unique_ptr<GeneratedFileNode> create(DependencyNode::Type type, std::string_view label, Scope* scope, Span origin, Error* error);
-
-    GeneratedFileNode(DependencyNode::Type type, std::string label, Span span)
-        : DependencyNode(type, std::move(label), span)
-    {}
-
-private:
-    Spanned<std::string> m_contents = Spanned(std::string());
-    std::vector<Spanned<std::string>> m_data_keys;
-    bool m_rebase = false;
-    std::vector<Spanned<std::string>> m_walk_keys;
-    Spanned<std::string> m_output_conversion = Spanned(std::string());
-    std::vector<Spanned<std::string>> m_outputs;
-    bool m_collect_validations_metadata = false;
-    std::vector<Spanned<std::string>> m_walk_deps;
-    std::vector<Spanned<std::string>> m_dep_keys;
-    CommonDeps m_deps;
-    DependentConfigs m_dependent_configs;
-    GeneralVars m_general;
-};
-
-class GroupNode final : public DependencyNode {
-public:
-    static std::unique_ptr<GroupNode> create(DependencyNode::Type type, std::string_view label, Scope* scope, Span origin, Error* error);
-
-    GroupNode(DependencyNode::Type type, std::string label, Span span)
-        : DependencyNode(type, std::move(label), span)
-    {}
-
-private:
-
-    std::vector<Spanned<std::string>> m_public_inputs;
-    CommonDeps m_deps;
-    DependentConfigs m_dependent_configs;
-    GeneralVars m_general;
-};
-
-class LoadableModuleNode final : public DependencyNode {
-public:
-    static std::unique_ptr<LoadableModuleNode> create(DependencyNode::Type type, std::string_view label, Scope* scope, Span origin, Error* error);
-
-    LoadableModuleNode(DependencyNode::Type type, std::string label, Span span)
-        : DependencyNode(type, std::move(label), span)
-    {}
-
-private:
     CommonFlags m_flags;
     CommonDeps m_deps;
     DependentConfigs m_dependent_configs;
     GeneralVars m_general;
 };
 
-class SourceSetNode final : public DependencyNode {
-public:
-    static std::unique_ptr<SourceSetNode> create(DependencyNode::Type type, std::string_view label, Scope* scope, Span origin, Error* error);
+std::unique_ptr<ConfigNode> parse_config_node(
+    std::string_view label,
+    Scope* scope,
+    Span origin,
+    Error* error);
 
-    SourceSetNode(DependencyNode::Type type, std::string label, Span span)
-        : DependencyNode(type, std::move(label), span)
-    {}
-
-private:
-    CommonFlags m_flags;
-    CommonDeps  m_deps;
-    DependentConfigs m_dependent_configs;
-    GeneralVars m_general;
-};
+std::unique_ptr<TargetNode> parse_target_node(
+    TargetNode::Type type,
+    std::string_view label,
+    Scope* scope,
+    Span origin,
+    Error* error);
 
 }
 

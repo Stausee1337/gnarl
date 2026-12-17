@@ -1,6 +1,4 @@
-#include "basic/format.h"
 #include "gnarl/build_nodes.h"
-#include "gnarl/value.h"
 
 namespace gnarl {
 
@@ -12,17 +10,8 @@ struct ScopeParsingTraits;
 
 template<typename T>
 bool parse_optional(T* out, const Value* value, Span origin, Error* error) {
-    if (value == nullptr) return true;
-    *out = ValueParsingTraits<T>::parse(*value, origin, error);
-    return !error->has_error();
-}
-
-template<typename T>
-bool parse_required(T* out, const Value* value, Span origin, Error* error, std::string error_message, std::string error_help = std::string()) {
-    if (value == nullptr) {
-        *error = Error(origin, error_message, error_help);
-        return false;
-    }
+    if (value == nullptr)
+        return true;
     *out = ValueParsingTraits<T>::parse(*value, origin, error);
     return !error->has_error();
 }
@@ -35,7 +24,7 @@ bool parse_from_scope(T* out, Scope* scope, Span origin, Error* error) {
 
 template<>
 struct ValueParsingTraits<bool> {
-    static bool parse(Value value, Span origin, Error* error) {
+    static bool parse(Value value, Span, Error* error) {
         if (!value.typeck(Value::Kind::Boolean, error))
             return false;
         return value.as_boolean();
@@ -43,7 +32,7 @@ struct ValueParsingTraits<bool> {
 };
 
 template<>
-struct ValueParsingTraits<Spanned<std::string>> { 
+struct ValueParsingTraits<Spanned<std::string>> {
     static Spanned<std::string> parse(Value value, Span origin, Error* error) {
         if (!value.typeck(Value::Kind::String, error))
             return Spanned(std::string(), origin);
@@ -54,27 +43,23 @@ struct ValueParsingTraits<Spanned<std::string>> {
 
 template<>
 struct ValueParsingTraits<std::vector<Spanned<std::string>>> {
-    using Result = std::vector<Spanned<std::string>>;
- 
-    static Result parse(Value value, Span origin, Error* error) {
+    static std::vector<Spanned<std::string>> parse(Value value, Span origin, Error* error) {
         std::vector<Spanned<std::string>> result;
 
         if (!value.typeck(Value::Kind::List, error))
-            return Result();
+            return result;
 
-        const std::vector<Value>& list = value.as_list();
-        for (const auto& v : list) {
-            if (!v.typeck(Value::Kind::String, error))
-                return Result();
+        for (const auto& item : value.as_list()) {
+            if (!item.typeck(Value::Kind::String, error))
+                return {};
 
-            Span span = v.origin() ? *v.origin() : origin;
-            result.push_back(Spanned(v.as_string(), span));
+            Span span = item.origin() ? *item.origin() : origin;
+            result.push_back(Spanned(item.as_string(), span));
         }
 
         return result;
     }
 };
-
 
 template<>
 struct ScopeParsingTraits<CommonFlags> {
@@ -82,35 +67,35 @@ struct ScopeParsingTraits<CommonFlags> {
         CommonFlags flags;
 
         if (!parse_optional(&flags.m_asmflags, scope->get_value("asmflags"), origin, error))
-            return CommonFlags();
+            return {};
         if (!parse_optional(&flags.m_cflags, scope->get_value("cflags"), origin, error))
-            return CommonFlags();
+            return {};
         if (!parse_optional(&flags.m_cflags_c, scope->get_value("cflags_c"), origin, error))
-            return CommonFlags();
+            return {};
         if (!parse_optional(&flags.m_cflags_cc, scope->get_value("cflags_cc"), origin, error))
-            return CommonFlags();
+            return {};
         if (!parse_optional(&flags.m_cflags_objc, scope->get_value("cflags_objc"), origin, error))
-            return CommonFlags();
+            return {};
         if (!parse_optional(&flags.m_cflags_objcc, scope->get_value("cflags_objcc"), origin, error))
-            return CommonFlags();
+            return {};
         if (!parse_optional(&flags.m_defines, scope->get_value("defines"), origin, error))
-            return CommonFlags();
+            return {};
         if (!parse_optional(&flags.m_include_dirs, scope->get_value("include_dirs"), origin, error))
-            return CommonFlags();
+            return {};
         if (!parse_optional(&flags.m_inputs, scope->get_value("inputs"), origin, error))
-            return CommonFlags();
+            return {};
         if (!parse_optional(&flags.m_ldflags, scope->get_value("ldflags"), origin, error))
-            return CommonFlags();
+            return {};
         if (!parse_optional(&flags.m_lib_dirs, scope->get_value("lib_dirs"), origin, error))
-            return CommonFlags();
+            return {};
         if (!parse_optional(&flags.m_libs, scope->get_value("libs"), origin, error))
-            return CommonFlags();
+            return {};
         if (!parse_optional(&flags.m_precompiled_header, scope->get_value("precompiled_header"), origin, error))
-            return CommonFlags();
+            return {};
         if (!parse_optional(&flags.m_precompiled_source, scope->get_value("precompiled_source"), origin, error))
-            return CommonFlags();
+            return {};
         if (!parse_optional(&flags.m_testonly, scope->get_value("testonly"), origin, error))
-            return CommonFlags();
+            return {};
 
         return flags;
     }
@@ -118,21 +103,21 @@ struct ScopeParsingTraits<CommonFlags> {
 
 template<>
 struct ScopeParsingTraits<CommonDeps> {
-    static CommonDeps parse(Scope* scope, Span span, Error* error) {
+    static CommonDeps parse(Scope* scope, Span origin, Error* error) {
         CommonDeps deps;
 
-        if (!parse_optional(&deps.m_assert_no_deps, scope->get_value("assert_no_deps"), span, error))
-            return CommonDeps();
-        if (!parse_optional(&deps.m_data_deps, scope->get_value("data_deps"), span, error))
-            return CommonDeps();
-        if (!parse_optional(&deps.m_deps, scope->get_value("deps"), span, error))
-            return CommonDeps();
-        if (!parse_optional(&deps.m_public_deps, scope->get_value("public_deps"), span, error))
-            return CommonDeps();
-        if (!parse_optional(&deps.m_runtime_deps, scope->get_value("runtime_deps"), span, error))
-            return CommonDeps();
-        if (!parse_optional(&deps.m_write_runtime_deps, scope->get_value("write_runtime_deps"), span, error))
-            return CommonDeps();
+        if (!parse_optional(&deps.m_assert_no_deps, scope->get_value("assert_no_deps"), origin, error))
+            return {};
+        if (!parse_optional(&deps.m_data_deps, scope->get_value("data_deps"), origin, error))
+            return {};
+        if (!parse_optional(&deps.m_deps, scope->get_value("deps"), origin, error))
+            return {};
+        if (!parse_optional(&deps.m_public_deps, scope->get_value("public_deps"), origin, error))
+            return {};
+        if (!parse_optional(&deps.m_runtime_deps, scope->get_value("runtime_deps"), origin, error))
+            return {};
+        if (!parse_optional(&deps.m_write_runtime_deps, scope->get_value("write_runtime_deps"), origin, error))
+            return {};
 
         return deps;
     }
@@ -140,13 +125,13 @@ struct ScopeParsingTraits<CommonDeps> {
 
 template<>
 struct ScopeParsingTraits<DependentConfigs> {
-    static DependentConfigs parse(Scope* scope, Span span, Error* error) {
+    static DependentConfigs parse(Scope* scope, Span origin, Error* error) {
         DependentConfigs configs;
 
-        if (!parse_optional(&configs.m_all_dependent_configs, scope->get_value("all_dependent_configs"), span, error))
-            return DependentConfigs();
-        if (!parse_optional(&configs.m_public_configs, scope->get_value("public_configs"), span, error))
-            return DependentConfigs();
+        if (!parse_optional(&configs.m_all_dependent_configs, scope->get_value("all_dependent_configs"), origin, error))
+            return {};
+        if (!parse_optional(&configs.m_public_configs, scope->get_value("public_configs"), origin, error))
+            return {};
 
         return configs;
     }
@@ -154,216 +139,166 @@ struct ScopeParsingTraits<DependentConfigs> {
 
 template<>
 struct ScopeParsingTraits<GeneralVars> {
-    static GeneralVars parse(Scope* scope, Span span, Error* error) {
+    static GeneralVars parse(Scope* scope, Span origin, Error* error) {
         GeneralVars vars;
 
-        if (!parse_optional(&vars.m_check_includes, scope->get_value("check_includes"), span, error))
-            return GeneralVars();
-        if (!parse_optional(&vars.m_configs, scope->get_value("configs"), span, error))
-            return GeneralVars();
-        if (!parse_optional(&vars.m_data, scope->get_value("data"), span, error))
-            return GeneralVars();
-        if (!parse_optional(&vars.m_friend, scope->get_value("friend"), span, error))
-            return GeneralVars();
+        if (!parse_optional(&vars.m_check_includes, scope->get_value("check_includes"), origin, error))
+            return {};
+        if (!parse_optional(&vars.m_configs, scope->get_value("configs"), origin, error))
+            return {};
+        if (!parse_optional(&vars.m_data, scope->get_value("data"), origin, error))
+            return {};
+        if (!parse_optional(&vars.m_friend, scope->get_value("friend"), origin, error))
+            return {};
+        if (!parse_optional(&vars.m_inputs, scope->get_value("inputs"), origin, error))
+            return {};
         if (const Value* metadata = scope->get_value("metadata")) {
-            if (!metadata->typeck(Value::Kind::Scope, error, span))
-                return GeneralVars();
+            if (!metadata->typeck(Value::Kind::Scope, error, origin))
+                return {};
             vars.m_metadata = *metadata;
         }
-        if (!parse_optional(&vars.m_output_extension, scope->get_value("output_extension"), span, error))
-            return GeneralVars();
-        if (!parse_optional(&vars.m_output_name, scope->get_value("output_name"), span, error))
-            return GeneralVars();
-        if (!parse_optional(&vars.m_public, scope->get_value("public"), span, error))
-            return GeneralVars();
-        if (!parse_optional(&vars.m_sources, scope->get_value("sources"), span, error))
-            return GeneralVars();
-        if (!parse_optional(&vars.m_visibility, scope->get_value("visibility"), span, error))
-            return GeneralVars();
+        if (!parse_optional(&vars.m_output_extension, scope->get_value("output_extension"), origin, error))
+            return {};
+        if (!parse_optional(&vars.m_output_name, scope->get_value("output_name"), origin, error))
+            return {};
+        if (!parse_optional(&vars.m_public, scope->get_value("public"), origin, error))
+            return {};
+        if (!parse_optional(&vars.m_sources, scope->get_value("sources"), origin, error))
+            return {};
+        if (!parse_optional(&vars.m_visibility, scope->get_value("visibility"), origin, error))
+            return {};
 
         return vars;
     }
 };
 
-std::unique_ptr<ConfigNode> ConfigNode::create(DependencyNode::Type type, std::string_view label, Scope* scope, Span span, Error* error) {
-    std::unique_ptr<ConfigNode> node = std::make_unique<ConfigNode>(type, std::string(label), span);
+std::unique_ptr<ConfigNode> parse_config_node(
+    std::string_view label,
+    Scope* scope,
+    Span origin,
+    Error* error) {
+    auto node = std::make_unique<ConfigNode>(std::string(label), origin);
 
-    if (!parse_from_scope(&node->m_flags, scope, span, error))
+    if (!parse_from_scope(&node->m_flags, scope, origin, error))
         return nullptr;
-    if (!parse_optional(&node->m_configs, scope->get_value("configs"), span, error))
+    if (!parse_optional(&node->m_configs, scope->get_value("configs"), origin, error))
         return nullptr;
-    if (!parse_optional(&node->m_visibility, scope->get_value("visibility"), span, error))
-        return nullptr;
-
-    return node;
-}
-
-std::unique_ptr<ActionNode> ActionNode::create(DependencyNode::Type type, std::string_view label, Scope* scope, Span span, Error* error) {
-    std::unique_ptr<ActionNode> node = std::make_unique<ActionNode>(type, std::string(label), span);
-
-    if (!parse_optional(&node->m_args, scope->get_value("args"), span, error))
-        return nullptr;
-    if (!parse_optional(&node->m_bridge_header, scope->get_value("bridge_header"), span, error))
-        return nullptr;
-    if (!parse_optional(&node->m_depfile, scope->get_value("depfile"), span, error))
-        return nullptr;
-    if (!parse_optional(&node->m_framework_dirs, scope->get_value("framework_dirs"), span, error))
-        return nullptr;
-    if (!parse_optional(&node->m_mnemonic, scope->get_value("mnemonic"), span, error))
-        return nullptr;
-    if (!parse_optional(&node->m_module_deps, scope->get_value("module_deps"), span, error))
-        return nullptr;
-    if (!parse_optional(&node->m_module_name, scope->get_value("module_name"), span, error))
-        return nullptr;
-    if (!parse_required(&node->m_outputs, scope->get_value("outputs"), span, error, "Action has no outputs", "If you have no outputs, the build system cannot tell when your script needs to be run"))
-        return nullptr;
-    if (!parse_optional(&node->m_pool, scope->get_value("pool"), span, error))
-        return nullptr;
-    if (!parse_optional(&node->m_public_inputs, scope->get_value("public_inputs"), span, error))
-        return nullptr;
-    if (!parse_optional(&node->m_response_file_contents, scope->get_value("response_file_contents"), span, error))
-        return nullptr;
-    if (!parse_required(&node->m_script, scope->get_value("script"), span, error, "This target requires a 'script'"))
-        return nullptr;
-    if (!parse_optional(&node->m_sources, scope->get_value("sources"), span, error))
-        return nullptr;
-
-    if (!parse_from_scope(&node->m_flags, scope, span, error))
-        return nullptr;
-    if (!parse_from_scope(&node->m_deps, scope, span, error))
-        return nullptr;
-    if (!parse_from_scope(&node->m_dependent_configs, scope, span, error))
-        return nullptr;
-    if (!parse_from_scope(&node->m_general, scope, span, error))
+    if (!parse_optional(&node->m_visibility, scope->get_value("visibility"), origin, error))
         return nullptr;
 
     return node;
 }
 
-std::unique_ptr<CopyNode> CopyNode::create(DependencyNode::Type type, std::string_view label, Scope* scope, Span span, Error* error) {
-    std::unique_ptr<CopyNode> node = std::make_unique<CopyNode>(type, std::string(label), span);
+std::unique_ptr<TargetNode> parse_target_node(
+    TargetNode::Type type,
+    std::string_view label,
+    Scope* scope,
+    Span origin,
+    Error* error) {
+    auto node = std::make_unique<TargetNode>(type, std::string(label), origin);
 
-    if (!parse_required(&node->m_sources, scope->get_value("sources"), span, error, "Copy target has no sources"))
+    if (!parse_optional(&node->m_action.args, scope->get_value("args"), origin, error))
         return nullptr;
-    if (!parse_required(&node->m_outputs, scope->get_value("outputs"), span, error, "Copy target has no outputs"))
+    if (!parse_optional(&node->m_action.bridge_header, scope->get_value("bridge_header"), origin, error))
+        return nullptr;
+    if (!parse_optional(&node->m_binary.complete_static_lib, scope->get_value("complete_static_lib"), origin, error))
+        return nullptr;
+    if (!parse_optional(&node->m_generated_file.contents, scope->get_value("contents"), origin, error))
+        return nullptr;
+    if (!parse_optional(&node->m_generated_file.data_keys, scope->get_value("data_keys"), origin, error))
+        return nullptr;
+    if (!parse_optional(&node->m_action.depfile, scope->get_value("depfile"), origin, error))
+        return nullptr;
+    if (!parse_optional(&node->m_action.framework_dirs, scope->get_value("framework_dirs"), origin, error))
+        return nullptr;
+    if (!parse_optional(&node->m_action.mnemonic, scope->get_value("mnemonic"), origin, error))
+        return nullptr;
+    if (!parse_optional(&node->m_action.module_deps, scope->get_value("module_deps"), origin, error))
+        return nullptr;
+    if (!parse_optional(&node->m_action.module_name, scope->get_value("module_name"), origin, error))
+        return nullptr;
+    if (!parse_optional(&node->m_action.outputs, scope->get_value("outputs"), origin, error))
+        return nullptr;
+    if (!parse_optional(&node->m_copy.outputs, scope->get_value("outputs"), origin, error))
+        return nullptr;
+    if (!parse_optional(&node->m_generated_file.outputs, scope->get_value("outputs"), origin, error))
+        return nullptr;
+    if (!parse_optional(&node->m_generated_file.output_conversion, scope->get_value("output_conversion"), origin, error))
+        return nullptr;
+    if (!parse_optional(&node->m_action.pool, scope->get_value("pool"), origin, error))
+        return nullptr;
+    if (!parse_optional(&node->m_action.public_inputs, scope->get_value("public_inputs"), origin, error))
+        return nullptr;
+    if (!parse_optional(&node->m_group.public_inputs, scope->get_value("public_inputs"), origin, error))
+        return nullptr;
+    if (!parse_optional(&node->m_generated_file.rebase, scope->get_value("rebase"), origin, error))
+        return nullptr;
+    if (!parse_optional(&node->m_action.response_file_contents, scope->get_value("response_file_contents"), origin, error))
+        return nullptr;
+    if (!parse_optional(&node->m_action.script, scope->get_value("script"), origin, error))
+        return nullptr;
+    if (!parse_optional(&node->m_action.sources, scope->get_value("sources"), origin, error))
+        return nullptr;
+    if (!parse_optional(&node->m_copy.sources, scope->get_value("sources"), origin, error))
+        return nullptr;
+    if (!parse_optional(&node->m_generated_file.walk_deps, scope->get_value("walk_deps"), origin, error))
+        return nullptr;
+    if (!parse_optional(&node->m_generated_file.walk_keys, scope->get_value("walk_keys"), origin, error))
+        return nullptr;
+    if (!parse_optional(&node->m_generated_file.collect_validations_metadata, scope->get_value("collect_validations_metadata"), origin, error))
+        return nullptr;
+    if (!parse_optional(&node->m_generated_file.dep_keys, scope->get_value("dep_keys"), origin, error))
         return nullptr;
 
-    if (!parse_from_scope(&node->m_deps, scope, span, error))
+    if (!parse_from_scope(&node->m_flags, scope, origin, error))
         return nullptr;
-    if (!parse_from_scope(&node->m_dependent_configs, scope, span, error))
+    if (!parse_from_scope(&node->m_deps, scope, origin, error))
         return nullptr;
-    if (!parse_from_scope(&node->m_general, scope, span, error))
+    if (!parse_from_scope(&node->m_dependent_configs, scope, origin, error))
         return nullptr;
-
-    return node;
-}
-
-std::unique_ptr<CTargetNode> CTargetNode::create(DependencyNode::Type type, std::string_view label, Scope* scope, Span span, Error* error) {
-    std::unique_ptr<CTargetNode> node = std::make_unique<CTargetNode>(type, std::string(label), span);
-
-    if (!parse_optional(&node->m_complete_static_lib, scope->get_value("complete_static_lib"), span, error))
-        return nullptr;
-    if (!parse_from_scope(&node->m_flags, scope, span, error))
-        return nullptr;
-    if (!parse_from_scope(&node->m_deps, scope, span, error))
-        return nullptr;
-    if (!parse_from_scope(&node->m_dependent_configs, scope, span, error))
-        return nullptr;
-    if (!parse_from_scope(&node->m_general, scope, span, error))
+    if (!parse_from_scope(&node->m_general, scope, origin, error))
         return nullptr;
 
-    return node;
-}
-
-std::unique_ptr<GeneratedFileNode> GeneratedFileNode::create(DependencyNode::Type type, std::string_view label, Scope* scope, Span span, Error* error) {
-    std::unique_ptr<GeneratedFileNode> node = std::make_unique<GeneratedFileNode>(type, std::string(label), span);
-
-    if (!parse_required(&node->m_outputs, scope->get_value("outputs"), span, error, "Generated file has no outputs"))
-        return nullptr;
-
-    const Value* contents = scope->get_value("contents");
-    const Value* data_keys = scope->get_value("data_keys");
-    if (contents == nullptr && data_keys == nullptr) {
-        *error = Error(span,
-                       "Generated file has no contents or data keys",
-                       "Specify either 'contents' or 'data_keys'");
-        return nullptr;
+    switch (type) {
+        case TargetNode::Action:
+        case TargetNode::ActionForeach:
+            if (scope->get_value("outputs") == nullptr) {
+                *error = Error(origin, "Action has no outputs",
+                               "If you have no outputs, the build system cannot tell when your script needs to be run");
+                return nullptr;
+            }
+            if (scope->get_value("script") == nullptr) {
+                *error = Error(origin, "This target requires a 'script'");
+                return nullptr;
+            }
+            break;
+        case TargetNode::Copy:
+            if (scope->get_value("sources") == nullptr) {
+                *error = Error(origin, "Copy target has no sources");
+                return nullptr;
+            }
+            if (scope->get_value("outputs") == nullptr) {
+                *error = Error(origin, "Copy target has no outputs");
+                return nullptr;
+            }
+            break;
+        case TargetNode::GeneratedFile:
+            if (scope->get_value("outputs") == nullptr) {
+                *error = Error(origin, "Generated file has no outputs");
+                return nullptr;
+            }
+            if (scope->get_value("contents") == nullptr && scope->get_value("data_keys") == nullptr) {
+                *error = Error(origin,
+                               "Generated file has no contents or data keys",
+                               "Specify either 'contents' or 'data_keys'");
+                return nullptr;
+            }
+            break;
+        default:
+            break;
     }
 
-    if (!parse_optional(&node->m_contents, contents, span, error))
-        return nullptr;
-    if (!parse_optional(&node->m_data_keys, data_keys, span, error))
-        return nullptr;
-    if (!parse_optional(&node->m_rebase, scope->get_value("rebase"), span, error))
-        return nullptr;
-    if (!parse_optional(&node->m_walk_keys, scope->get_value("walk_keys"), span, error))
-        return nullptr;
-    if (!parse_optional(&node->m_output_conversion, scope->get_value("output_conversion"), span, error))
-        return nullptr;
-    if (!parse_optional(&node->m_collect_validations_metadata, scope->get_value("collect_validations_metadata"), span, error))
-        return nullptr;
-    if (!parse_optional(&node->m_walk_deps, scope->get_value("walk_deps"), span, error))
-        return nullptr;
-    if (!parse_optional(&node->m_dep_keys, scope->get_value("dep_keys"), span, error))
-        return nullptr;
-
-    if (!parse_from_scope(&node->m_deps, scope, span, error))
-        return nullptr;
-    if (!parse_from_scope(&node->m_dependent_configs, scope, span, error))
-        return nullptr;
-    if (!parse_from_scope(&node->m_general, scope, span, error))
-        return nullptr;
-
-    return node;
-}
-
-std::unique_ptr<GroupNode> GroupNode::create(DependencyNode::Type type, std::string_view label, Scope* scope, Span span, Error* error) {
-    std::unique_ptr<GroupNode> node = std::make_unique<GroupNode>(type, std::string(label), span);
-
-    if (!parse_optional(&node->m_public_inputs, scope->get_value("public_inputs"), span, error))
-        return nullptr;
-
-    if (!parse_from_scope(&node->m_deps, scope, span, error))
-        return nullptr;
-    if (!parse_from_scope(&node->m_dependent_configs, scope, span, error))
-        return nullptr;
-    if (!parse_from_scope(&node->m_general, scope, span, error))
-        return nullptr;
-    
-    return node;
-}
-
-std::unique_ptr<LoadableModuleNode> LoadableModuleNode::create(DependencyNode::Type type, std::string_view label, Scope* scope, Span span, Error* error) {
-    std::unique_ptr<LoadableModuleNode> node = std::make_unique<LoadableModuleNode>(type, std::string(label), span);
-
-    if (!parse_from_scope(&node->m_flags, scope, span, error))
-        return nullptr;
-    if (!parse_from_scope(&node->m_deps, scope, span, error))
-        return nullptr;
-    if (!parse_from_scope(&node->m_dependent_configs, scope, span, error))
-        return nullptr;
-    if (!parse_from_scope(&node->m_general, scope, span, error))
-        return nullptr;
-
-    return node;
-}
-
-
-
-std::unique_ptr<SourceSetNode> SourceSetNode::create(DependencyNode::Type type, std::string_view label, Scope* scope, Span span, Error* error) {
-    std::unique_ptr<SourceSetNode> node = std::make_unique<SourceSetNode>(type, std::string(label), span);
-
-    if (!parse_from_scope(&node->m_flags, scope, span, error))
-        return nullptr;
-    if (!parse_from_scope(&node->m_deps, scope, span, error))
-        return nullptr;
-    if (!parse_from_scope(&node->m_dependent_configs, scope, span, error))
-        return nullptr;
-    if (!parse_from_scope(&node->m_general, scope, span, error))
-        return nullptr;
-
     return node;
 }
 
 }
-
