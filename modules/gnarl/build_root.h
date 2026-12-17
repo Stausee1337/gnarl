@@ -17,10 +17,16 @@ public:
     template<typename T>
     requires std::is_base_of_v<DependencyNode, T>
     void add_node(DependencyNode::Type type, std::string_view label, Scope* scope, Span origin, Error* error) {
+        auto found = m_nodes.find(std::string(label));
+        if (found != m_nodes.end()) {
+            *error = Error(origin, "Duplicate node label '" + std::string(label) + "'", "The label '" + std::string(label) + "' is already defined in this build root. Node labels must be unique within a build root.");
+            return;
+        }
+
         std::unique_ptr<T> node = T::create(type, label, scope, origin, error);
         if (error->has_error())
             return;
-        m_nodes.push_back(std::move(node));
+        m_nodes.emplace(std::string(label), std::move(node));
     }
 
     const Scope* import_from(PathView path,
@@ -47,7 +53,7 @@ private:
     SourceFileData m_file_data;
 
     std::unordered_map<Path, SourceFileData, PathHash, PathEq> m_import_cache;
-    std::vector<std::unique_ptr<DependencyNode>> m_nodes;
+    std::unordered_map<std::string, std::unique_ptr<DependencyNode>> m_nodes;
 };
 
 }

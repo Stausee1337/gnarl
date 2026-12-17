@@ -19,10 +19,11 @@ enum class ExitCode : int {
 
 void run_gnarl(Workspace& workspace, ExitCode* exit_code) {
     Error error;
-    auto build_root = BuildRoot::create(workspace, "//BUILD.gn", &error);
+    std::unique_ptr<BuildRoot> source_root = BuildRoot::create(workspace, "//BUILD.gn", &error);
     if (error.has_error()) {
         error.print_to_stdout();
         *exit_code = ExitCode::Failure;
+        return;
     }
 }
 

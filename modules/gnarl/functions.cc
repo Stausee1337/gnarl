@@ -1401,7 +1401,7 @@ Value builtin_target(Scope* scope,
         return Value();
     const std::string& target_type = target_type_value.as_string();
 
-    const Value& target_name_value = args[0];
+    const Value& target_name_value = args[1];
     if (!target_name_value.typeck(Value::Kind::String, error))
         return Value();
     const std::string& target_name = target_name_value.as_string();
