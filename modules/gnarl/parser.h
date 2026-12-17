@@ -85,7 +85,7 @@ private:
         return cursor >= (ssize_t)buffer.size();
     }
 
-    ssize_t cursor = -1;
+    ssize_t cursor = 0;
 
     Error* error;
     const std::vector<Token>& buffer;

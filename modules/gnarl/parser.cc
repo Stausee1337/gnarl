@@ -109,10 +109,8 @@ std::unique_ptr<BaseNode> Parser::parse_statement() {
     if (!expression)
         return expression;
 
-    printf("Token Kind: %d\n", current().kind());
-
-    *error = Error(!is_eof() ? current().span() : buffer.back().span(),
-                  "Expecting assignment or function call");
+    Span error_span = is_eof() ? expression->get_span() : current().span();
+    *error = Error(error_span, "Expecting assignment or function call");
     return std::unique_ptr<BaseNode>();
 }
 
@@ -349,11 +347,15 @@ std::unique_ptr<BaseNode> Parser::parse_subscript(std::unique_ptr<BaseNode> lhs)
 
 std::unique_ptr<BlockNode> Parser::parse_block(BlockNode::Mode mode) {
     std::unique_ptr<BlockNode> block = std::make_unique<BlockNode>(mode, bump());
-    while (!matches(TokenKind::RCurly)) {
+    while (!is_eof() && !matches(TokenKind::RCurly)) {
         std::unique_ptr<BaseNode> stmt = parse_statement();
         if (error->has_error())
             return std::unique_ptr<BlockNode>();
         block->append(std::move(stmt));
+    }
+    if (is_eof()) {
+        *error = Error(block->start().span(), "Expected '}' to end block");
+        return std::unique_ptr<BlockNode>();
     }
     block->set_end(bump());
 
@@ -404,14 +406,15 @@ std::unique_ptr<ListNode> Parser::parse_comma_seperated_list(TokenKind end_token
 const Token& Parser::bump() {
     DCHECK(buffer.size());
 
-    if (cursor >= (ssize_t)buffer.size())
+    if (is_eof())
         ABORT("bump() on eof parser");
 
     const Token& old_token = buffer[cursor];
-    TokenKind current_kind;
-    do {
-        const Token& current = buffer[++cursor];
-        switch (current_kind = current.kind()) {
+    ++cursor;
+
+    while (!is_eof()) {
+        const Token& current = buffer[cursor];
+        switch (current.kind()) {
             case TokenKind::LineComment:
                 line_commment_tokens.push_back(current);
                 break;
@@ -419,9 +422,10 @@ const Token& Parser::bump() {
                 suffix_commment_tokens.push_back(current);
                 break;
             default:
-                break;
+                return old_token;
         }
-    } while (current_kind == TokenKind::LineComment || current_kind == TokenKind::SuffixComment);
+        ++cursor;
+    }
 
     return old_token;
 }
@@ -449,7 +453,6 @@ std::unique_ptr<BaseNode> Parser::parse(const std::vector<Token>& buffer, Error*
         return std::make_unique<BlockNode>(BlockNode::Mode::Discard);
 
     Parser p(buffer, error);
-    p.bump();
     return p.parse_file();
 }
 
@@ -457,7 +460,6 @@ std::unique_ptr<BaseNode> Parser::parse_expression(const std::vector<Token>& buf
     if (!buffer.size())
         return std::unique_ptr<BaseNode>();
     Parser p(buffer, error);
-    p.bump();
     return p.parse_expression();
 }
 
