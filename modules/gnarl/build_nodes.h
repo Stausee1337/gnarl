@@ -56,7 +56,7 @@ struct CommonFlags {
     std::vector<Spanned<std::string>> m_libs;
     std::vector<Spanned<std::string>> m_precompiled_header;
     std::vector<Spanned<std::string>> m_precompiled_source;
-    bool m_testonly;
+    bool m_testonly = false;
 };
 
 struct CommonDeps {
@@ -74,14 +74,14 @@ struct DependentConfigs {
 };
 
 struct GeneralVars {
-    bool m_check_includes;
+    bool m_check_includes = false;
     std::vector<Spanned<std::string>> m_configs;
     std::vector<Spanned<std::string>> m_data;
     std::vector<Spanned<std::string>> m_friend;
     std::vector<Spanned<std::string>> m_inputs;
-    std::vector<Spanned<std::string>> m_metadata; 
-    std::vector<Spanned<std::string>> m_output_extension;
-    std::vector<Spanned<std::string>> m_output_name;
+    Value m_metadata;
+    Spanned<std::string> m_output_extension = Spanned(std::string());
+    Spanned<std::string> m_output_name = Spanned(std::string());
     std::vector<Spanned<std::string>> m_public;
     std::vector<Spanned<std::string>> m_sources;
     std::vector<Spanned<std::string>> m_visibility;
@@ -97,6 +97,7 @@ public:
 
 private:
     CommonFlags m_flags;
+    std::vector<Spanned<std::string>> m_configs;
     std::vector<Spanned<std::string>> m_visibility;
 };
 
@@ -137,6 +138,13 @@ public:
     CopyNode(DependencyNode::Type type, std::string label, Span span)
         : DependencyNode(type, std::move(label), span)
     {}
+
+private:
+    std::vector<Spanned<std::string>> m_sources;
+    std::vector<Spanned<std::string>> m_outputs;
+    CommonDeps m_deps;
+    DependentConfigs m_dependent_configs;
+    GeneralVars m_general;
 };
 
 
@@ -149,6 +157,7 @@ public:
     {}
 
 private:
+    bool m_complete_static_lib = false;
     CommonFlags m_flags;
     CommonDeps  m_deps;
     DependentConfigs m_dependent_configs;
@@ -162,6 +171,20 @@ public:
     GeneratedFileNode(DependencyNode::Type type, std::string label, Span span)
         : DependencyNode(type, std::move(label), span)
     {}
+
+private:
+    Spanned<std::string> m_contents = Spanned(std::string());
+    std::vector<Spanned<std::string>> m_data_keys;
+    bool m_rebase = false;
+    std::vector<Spanned<std::string>> m_walk_keys;
+    Spanned<std::string> m_output_conversion = Spanned(std::string());
+    std::vector<Spanned<std::string>> m_outputs;
+    bool m_collect_validations_metadata = false;
+    std::vector<Spanned<std::string>> m_walk_deps;
+    std::vector<Spanned<std::string>> m_dep_keys;
+    CommonDeps m_deps;
+    DependentConfigs m_dependent_configs;
+    GeneralVars m_general;
 };
 
 class GroupNode final : public DependencyNode {
@@ -187,6 +210,12 @@ public:
     LoadableModuleNode(DependencyNode::Type type, std::string label, Span span)
         : DependencyNode(type, std::move(label), span)
     {}
+
+private:
+    CommonFlags m_flags;
+    CommonDeps m_deps;
+    DependentConfigs m_dependent_configs;
+    GeneralVars m_general;
 };
 
 class SourceSetNode final : public DependencyNode {

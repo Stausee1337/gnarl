@@ -165,8 +165,11 @@ struct ScopeParsingTraits<GeneralVars> {
             return GeneralVars();
         if (!parse_optional(&vars.m_friend, scope->get_value("friend"), span, error))
             return GeneralVars();
-        if (!parse_optional(&vars.m_metadata, scope->get_value("metadata"), span, error))
-            return GeneralVars();
+        if (const Value* metadata = scope->get_value("metadata")) {
+            if (!metadata->typeck(Value::Kind::Scope, error, span))
+                return GeneralVars();
+            vars.m_metadata = *metadata;
+        }
         if (!parse_optional(&vars.m_output_extension, scope->get_value("output_extension"), span, error))
             return GeneralVars();
         if (!parse_optional(&vars.m_output_name, scope->get_value("output_name"), span, error))
@@ -186,6 +189,8 @@ std::unique_ptr<ConfigNode> ConfigNode::create(DependencyNode::Type type, std::s
     std::unique_ptr<ConfigNode> node = std::make_unique<ConfigNode>(type, std::string(label), span);
 
     if (!parse_from_scope(&node->m_flags, scope, span, error))
+        return nullptr;
+    if (!parse_optional(&node->m_configs, scope->get_value("configs"), span, error))
         return nullptr;
     if (!parse_optional(&node->m_visibility, scope->get_value("visibility"), span, error))
         return nullptr;
@@ -237,13 +242,27 @@ std::unique_ptr<ActionNode> ActionNode::create(DependencyNode::Type type, std::s
 
 std::unique_ptr<CopyNode> CopyNode::create(DependencyNode::Type type, std::string_view label, Scope* scope, Span span, Error* error) {
     std::unique_ptr<CopyNode> node = std::make_unique<CopyNode>(type, std::string(label), span);
-    print("TODO: CopyNode\n");
+
+    if (!parse_required(&node->m_sources, scope->get_value("sources"), span, error, "Copy target has no sources"))
+        return nullptr;
+    if (!parse_required(&node->m_outputs, scope->get_value("outputs"), span, error, "Copy target has no outputs"))
+        return nullptr;
+
+    if (!parse_from_scope(&node->m_deps, scope, span, error))
+        return nullptr;
+    if (!parse_from_scope(&node->m_dependent_configs, scope, span, error))
+        return nullptr;
+    if (!parse_from_scope(&node->m_general, scope, span, error))
+        return nullptr;
+
     return node;
 }
 
 std::unique_ptr<CTargetNode> CTargetNode::create(DependencyNode::Type type, std::string_view label, Scope* scope, Span span, Error* error) {
     std::unique_ptr<CTargetNode> node = std::make_unique<CTargetNode>(type, std::string(label), span);
 
+    if (!parse_optional(&node->m_complete_static_lib, scope->get_value("complete_static_lib"), span, error))
+        return nullptr;
     if (!parse_from_scope(&node->m_flags, scope, span, error))
         return nullptr;
     if (!parse_from_scope(&node->m_deps, scope, span, error))
@@ -258,7 +277,43 @@ std::unique_ptr<CTargetNode> CTargetNode::create(DependencyNode::Type type, std:
 
 std::unique_ptr<GeneratedFileNode> GeneratedFileNode::create(DependencyNode::Type type, std::string_view label, Scope* scope, Span span, Error* error) {
     std::unique_ptr<GeneratedFileNode> node = std::make_unique<GeneratedFileNode>(type, std::string(label), span);
-    print("TODO: GeneratedFileNode\n");
+
+    if (!parse_required(&node->m_outputs, scope->get_value("outputs"), span, error, "Generated file has no outputs"))
+        return nullptr;
+
+    const Value* contents = scope->get_value("contents");
+    const Value* data_keys = scope->get_value("data_keys");
+    if (contents == nullptr && data_keys == nullptr) {
+        *error = Error(span,
+                       "Generated file has no contents or data keys",
+                       "Specify either 'contents' or 'data_keys'");
+        return nullptr;
+    }
+
+    if (!parse_optional(&node->m_contents, contents, span, error))
+        return nullptr;
+    if (!parse_optional(&node->m_data_keys, data_keys, span, error))
+        return nullptr;
+    if (!parse_optional(&node->m_rebase, scope->get_value("rebase"), span, error))
+        return nullptr;
+    if (!parse_optional(&node->m_walk_keys, scope->get_value("walk_keys"), span, error))
+        return nullptr;
+    if (!parse_optional(&node->m_output_conversion, scope->get_value("output_conversion"), span, error))
+        return nullptr;
+    if (!parse_optional(&node->m_collect_validations_metadata, scope->get_value("collect_validations_metadata"), span, error))
+        return nullptr;
+    if (!parse_optional(&node->m_walk_deps, scope->get_value("walk_deps"), span, error))
+        return nullptr;
+    if (!parse_optional(&node->m_dep_keys, scope->get_value("dep_keys"), span, error))
+        return nullptr;
+
+    if (!parse_from_scope(&node->m_deps, scope, span, error))
+        return nullptr;
+    if (!parse_from_scope(&node->m_dependent_configs, scope, span, error))
+        return nullptr;
+    if (!parse_from_scope(&node->m_general, scope, span, error))
+        return nullptr;
+
     return node;
 }
 
@@ -280,7 +335,16 @@ std::unique_ptr<GroupNode> GroupNode::create(DependencyNode::Type type, std::str
 
 std::unique_ptr<LoadableModuleNode> LoadableModuleNode::create(DependencyNode::Type type, std::string_view label, Scope* scope, Span span, Error* error) {
     std::unique_ptr<LoadableModuleNode> node = std::make_unique<LoadableModuleNode>(type, std::string(label), span);
-    print("TODO: LoadableModuleNode\n");
+
+    if (!parse_from_scope(&node->m_flags, scope, span, error))
+        return nullptr;
+    if (!parse_from_scope(&node->m_deps, scope, span, error))
+        return nullptr;
+    if (!parse_from_scope(&node->m_dependent_configs, scope, span, error))
+        return nullptr;
+    if (!parse_from_scope(&node->m_general, scope, span, error))
+        return nullptr;
+
     return node;
 }
 
