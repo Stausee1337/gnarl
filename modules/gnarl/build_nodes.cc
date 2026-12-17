@@ -172,6 +172,117 @@ struct ScopeParsingTraits<GeneralVars> {
     }
 };
 
+template<>
+struct ScopeParsingTraits<ActionVars> {
+    static ActionVars parse(Scope* scope, Span origin, Error* error) {
+        ActionVars vars;
+
+        if (!parse_optional(&vars.args, scope->get_value("args"), origin, error))
+            return {};
+        if (!parse_optional(&vars.bridge_header, scope->get_value("bridge_header"), origin, error))
+            return {};
+        if (!parse_optional(&vars.depfile, scope->get_value("depfile"), origin, error))
+            return {};
+        if (!parse_optional(&vars.framework_dirs, scope->get_value("framework_dirs"), origin, error))
+            return {};
+        if (!parse_optional(&vars.mnemonic, scope->get_value("mnemonic"), origin, error))
+            return {};
+        if (!parse_optional(&vars.module_deps, scope->get_value("module_deps"), origin, error))
+            return {};
+        if (!parse_optional(&vars.module_name, scope->get_value("module_name"), origin, error))
+            return {};
+        if (!parse_optional(&vars.outputs, scope->get_value("outputs"), origin, error))
+            return {};
+        if (!parse_optional(&vars.pool, scope->get_value("pool"), origin, error))
+            return {};
+        if (!parse_optional(&vars.public_inputs, scope->get_value("public_inputs"), origin, error))
+            return {};
+        if (!parse_optional(&vars.response_file_contents, scope->get_value("response_file_contents"), origin, error))
+            return {};
+        if (!parse_optional(&vars.script, scope->get_value("script"), origin, error))
+            return {};
+        if (!parse_optional(&vars.sources, scope->get_value("sources"), origin, error))
+            return {};
+
+        return vars;
+    }
+};
+
+template<>
+struct ScopeParsingTraits<CopyVars> {
+    static CopyVars parse(Scope* scope, Span origin, Error* error) {
+        CopyVars vars;
+
+        if (!parse_optional(&vars.outputs, scope->get_value("outputs"), origin, error))
+            return {};
+        if (!parse_optional(&vars.sources, scope->get_value("sources"), origin, error))
+            return {};
+
+        return vars;
+    }
+};
+
+template<>
+struct ScopeParsingTraits<BinaryVars> {
+    static BinaryVars parse(Scope* scope, Span origin, Error* error) {
+        BinaryVars vars;
+
+        if (!parse_optional(&vars.complete_static_lib,
+                            scope->get_value("complete_static_lib"),
+                            origin,
+                            error))
+            return {};
+
+        return vars;
+    }
+};
+
+template<>
+struct ScopeParsingTraits<GeneratedFileVars> {
+    static GeneratedFileVars parse(Scope* scope, Span origin, Error* error) {
+        GeneratedFileVars vars;
+
+        if (!parse_optional(&vars.contents, scope->get_value("contents"), origin, error))
+            return {};
+        if (!parse_optional(&vars.data_keys, scope->get_value("data_keys"), origin, error))
+            return {};
+        if (!parse_optional(&vars.dep_keys, scope->get_value("dep_keys"), origin, error))
+            return {};
+        if (!parse_optional(&vars.output_conversion,
+                            scope->get_value("output_conversion"),
+                            origin,
+                            error))
+            return {};
+        if (!parse_optional(&vars.outputs, scope->get_value("outputs"), origin, error))
+            return {};
+        if (!parse_optional(&vars.rebase, scope->get_value("rebase"), origin, error))
+            return {};
+        if (!parse_optional(&vars.walk_deps, scope->get_value("walk_deps"), origin, error))
+            return {};
+        if (!parse_optional(&vars.walk_keys, scope->get_value("walk_keys"), origin, error))
+            return {};
+        if (!parse_optional(&vars.collect_validations_metadata,
+                            scope->get_value("collect_validations_metadata"),
+                            origin,
+                            error))
+            return {};
+
+        return vars;
+    }
+};
+
+template<>
+struct ScopeParsingTraits<GroupVars> {
+    static GroupVars parse(Scope* scope, Span origin, Error* error) {
+        GroupVars vars;
+
+        if (!parse_optional(&vars.public_inputs, scope->get_value("public_inputs"), origin, error))
+            return {};
+
+        return vars;
+    }
+};
+
 std::unique_ptr<ConfigNode> parse_config_node(
     std::string_view label,
     Scope* scope,
@@ -197,61 +308,6 @@ std::unique_ptr<TargetNode> parse_target_node(
     Error* error) {
     auto node = std::make_unique<TargetNode>(type, std::string(label), origin);
 
-    if (!parse_optional(&node->m_action.args, scope->get_value("args"), origin, error))
-        return nullptr;
-    if (!parse_optional(&node->m_action.bridge_header, scope->get_value("bridge_header"), origin, error))
-        return nullptr;
-    if (!parse_optional(&node->m_binary.complete_static_lib, scope->get_value("complete_static_lib"), origin, error))
-        return nullptr;
-    if (!parse_optional(&node->m_generated_file.contents, scope->get_value("contents"), origin, error))
-        return nullptr;
-    if (!parse_optional(&node->m_generated_file.data_keys, scope->get_value("data_keys"), origin, error))
-        return nullptr;
-    if (!parse_optional(&node->m_action.depfile, scope->get_value("depfile"), origin, error))
-        return nullptr;
-    if (!parse_optional(&node->m_action.framework_dirs, scope->get_value("framework_dirs"), origin, error))
-        return nullptr;
-    if (!parse_optional(&node->m_action.mnemonic, scope->get_value("mnemonic"), origin, error))
-        return nullptr;
-    if (!parse_optional(&node->m_action.module_deps, scope->get_value("module_deps"), origin, error))
-        return nullptr;
-    if (!parse_optional(&node->m_action.module_name, scope->get_value("module_name"), origin, error))
-        return nullptr;
-    if (!parse_optional(&node->m_action.outputs, scope->get_value("outputs"), origin, error))
-        return nullptr;
-    if (!parse_optional(&node->m_copy.outputs, scope->get_value("outputs"), origin, error))
-        return nullptr;
-    if (!parse_optional(&node->m_generated_file.outputs, scope->get_value("outputs"), origin, error))
-        return nullptr;
-    if (!parse_optional(&node->m_generated_file.output_conversion, scope->get_value("output_conversion"), origin, error))
-        return nullptr;
-    if (!parse_optional(&node->m_action.pool, scope->get_value("pool"), origin, error))
-        return nullptr;
-    if (!parse_optional(&node->m_action.public_inputs, scope->get_value("public_inputs"), origin, error))
-        return nullptr;
-    if (!parse_optional(&node->m_group.public_inputs, scope->get_value("public_inputs"), origin, error))
-        return nullptr;
-    if (!parse_optional(&node->m_generated_file.rebase, scope->get_value("rebase"), origin, error))
-        return nullptr;
-    if (!parse_optional(&node->m_action.response_file_contents, scope->get_value("response_file_contents"), origin, error))
-        return nullptr;
-    if (!parse_optional(&node->m_action.script, scope->get_value("script"), origin, error))
-        return nullptr;
-    if (!parse_optional(&node->m_action.sources, scope->get_value("sources"), origin, error))
-        return nullptr;
-    if (!parse_optional(&node->m_copy.sources, scope->get_value("sources"), origin, error))
-        return nullptr;
-    if (!parse_optional(&node->m_generated_file.walk_deps, scope->get_value("walk_deps"), origin, error))
-        return nullptr;
-    if (!parse_optional(&node->m_generated_file.walk_keys, scope->get_value("walk_keys"), origin, error))
-        return nullptr;
-    if (!parse_optional(&node->m_generated_file.collect_validations_metadata, scope->get_value("collect_validations_metadata"), origin, error))
-        return nullptr;
-    if (!parse_optional(&node->m_generated_file.dep_keys, scope->get_value("dep_keys"), origin, error))
-        return nullptr;
-
-    if (!parse_from_scope(&node->m_flags, scope, origin, error))
-        return nullptr;
     if (!parse_from_scope(&node->m_deps, scope, origin, error))
         return nullptr;
     if (!parse_from_scope(&node->m_dependent_configs, scope, origin, error))
@@ -262,6 +318,10 @@ std::unique_ptr<TargetNode> parse_target_node(
     switch (type) {
         case TargetNode::Action:
         case TargetNode::ActionForeach:
+            if (!parse_from_scope(&node->m_flags, scope, origin, error))
+                return nullptr;
+            if (!parse_from_scope(&node->m_action, scope, origin, error))
+                return nullptr;
             if (scope->get_value("outputs") == nullptr) {
                 *error = Error(origin, "Action has no outputs",
                                "If you have no outputs, the build system cannot tell when your script needs to be run");
@@ -273,6 +333,8 @@ std::unique_ptr<TargetNode> parse_target_node(
             }
             break;
         case TargetNode::Copy:
+            if (!parse_from_scope(&node->m_copy, scope, origin, error))
+                return nullptr;
             if (scope->get_value("sources") == nullptr) {
                 *error = Error(origin, "Copy target has no sources");
                 return nullptr;
@@ -282,7 +344,19 @@ std::unique_ptr<TargetNode> parse_target_node(
                 return nullptr;
             }
             break;
+        case TargetNode::Executable:
+        case TargetNode::LoadableModule:
+        case TargetNode::SharedLibrary:
+        case TargetNode::SourceSet:
+        case TargetNode::StaticLibrary:
+            if (!parse_from_scope(&node->m_flags, scope, origin, error))
+                return nullptr;
+            if (!parse_from_scope(&node->m_binary, scope, origin, error))
+                return nullptr;
+            break;
         case TargetNode::GeneratedFile:
+            if (!parse_from_scope(&node->m_generated_file, scope, origin, error))
+                return nullptr;
             if (scope->get_value("outputs") == nullptr) {
                 *error = Error(origin, "Generated file has no outputs");
                 return nullptr;
@@ -294,7 +368,9 @@ std::unique_ptr<TargetNode> parse_target_node(
                 return nullptr;
             }
             break;
-        default:
+        case TargetNode::Group:
+            if (!parse_from_scope(&node->m_group, scope, origin, error))
+                return nullptr;
             break;
     }
 
