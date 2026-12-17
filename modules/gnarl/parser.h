@@ -82,10 +82,10 @@ private:
     bool expect(TokenKind kind, std::string_view error_msg);
 
     bool is_eof() const {
-        return cursor >= (ssize_t)buffer.size();
+        return cursor >= buffer.size();
     }
 
-    ssize_t cursor = 0;
+    size_t cursor = 0;
 
     Error* error;
     const std::vector<Token>& buffer;
