@@ -32,29 +32,35 @@ struct ValueParsingTraits<bool> {
 };
 
 template<>
-struct ValueParsingTraits<Spanned<std::string>> {
-    static Spanned<std::string> parse(Value value, Span origin, Error* error) {
+struct ValueParsingTraits<std::string> {
+    static std::string parse(Value value, Span, Error* error) {
         if (!value.typeck(Value::Kind::String, error))
-            return Spanned(std::string(), origin);
-        Span span = value.origin() ? *value.origin() : origin;
-        return Spanned(value.as_string(), span);
+            return {};
+        return value.as_string();
     }
 };
 
-template<>
-struct ValueParsingTraits<std::vector<Spanned<std::string>>> {
-    static std::vector<Spanned<std::string>> parse(Value value, Span origin, Error* error) {
-        std::vector<Spanned<std::string>> result;
+template <typename T>
+struct ValueParsingTraits<LabelPointer<T>> {
+    static LabelPointer<T> parse(Value value, Span, Error* error) {
+        if (!value.typeck(Value::Kind::String, error))
+            return {};
+        return {};
+    }
+};
+
+template <typename T>
+struct ValueParsingTraits<std::vector<T>> {
+    static std::vector<T> parse(Value value, Span origin, Error* error) {
+        std::vector<T> result;
 
         if (!value.typeck(Value::Kind::List, error))
             return result;
 
         for (const auto& item : value.as_list()) {
-            if (!item.typeck(Value::Kind::String, error))
+            result.push_back(ValueParsingTraits<T>::parse(item, origin, error));
+            if (error->has_error())
                 return {};
-
-            Span span = item.origin() ? *item.origin() : origin;
-            result.push_back(Spanned(item.as_string(), span));
         }
 
         return result;
@@ -66,35 +72,35 @@ struct ScopeParsingTraits<CommonFlags> {
     static CommonFlags parse(Scope* scope, Span origin, Error* error) {
         CommonFlags flags;
 
-        if (!parse_optional(&flags.m_asmflags, scope->get_value("asmflags"), origin, error))
+        if (!parse_optional(&flags.asmflags, scope->get_value("asmflags"), origin, error))
             return {};
-        if (!parse_optional(&flags.m_cflags, scope->get_value("cflags"), origin, error))
+        if (!parse_optional(&flags.cflags, scope->get_value("cflags"), origin, error))
             return {};
-        if (!parse_optional(&flags.m_cflags_c, scope->get_value("cflags_c"), origin, error))
+        if (!parse_optional(&flags.cflags_c, scope->get_value("cflags_c"), origin, error))
             return {};
-        if (!parse_optional(&flags.m_cflags_cc, scope->get_value("cflags_cc"), origin, error))
+        if (!parse_optional(&flags.cflags_cc, scope->get_value("cflags_cc"), origin, error))
             return {};
-        if (!parse_optional(&flags.m_cflags_objc, scope->get_value("cflags_objc"), origin, error))
+        if (!parse_optional(&flags.cflags_objc, scope->get_value("cflags_objc"), origin, error))
             return {};
-        if (!parse_optional(&flags.m_cflags_objcc, scope->get_value("cflags_objcc"), origin, error))
+        if (!parse_optional(&flags.cflags_objcc, scope->get_value("cflags_objcc"), origin, error))
             return {};
-        if (!parse_optional(&flags.m_defines, scope->get_value("defines"), origin, error))
+        if (!parse_optional(&flags.defines, scope->get_value("defines"), origin, error))
             return {};
-        if (!parse_optional(&flags.m_include_dirs, scope->get_value("include_dirs"), origin, error))
+        if (!parse_optional(&flags.include_dirs, scope->get_value("include_dirs"), origin, error))
             return {};
-        if (!parse_optional(&flags.m_inputs, scope->get_value("inputs"), origin, error))
+        if (!parse_optional(&flags.inputs, scope->get_value("inputs"), origin, error))
             return {};
-        if (!parse_optional(&flags.m_ldflags, scope->get_value("ldflags"), origin, error))
+        if (!parse_optional(&flags.ldflags, scope->get_value("ldflags"), origin, error))
             return {};
-        if (!parse_optional(&flags.m_lib_dirs, scope->get_value("lib_dirs"), origin, error))
+        if (!parse_optional(&flags.lib_dirs, scope->get_value("lib_dirs"), origin, error))
             return {};
-        if (!parse_optional(&flags.m_libs, scope->get_value("libs"), origin, error))
+        if (!parse_optional(&flags.libs, scope->get_value("libs"), origin, error))
             return {};
-        if (!parse_optional(&flags.m_precompiled_header, scope->get_value("precompiled_header"), origin, error))
+        if (!parse_optional(&flags.precompiled_header, scope->get_value("precompiled_header"), origin, error))
             return {};
-        if (!parse_optional(&flags.m_precompiled_source, scope->get_value("precompiled_source"), origin, error))
+        if (!parse_optional(&flags.precompiled_source, scope->get_value("precompiled_source"), origin, error))
             return {};
-        if (!parse_optional(&flags.m_testonly, scope->get_value("testonly"), origin, error))
+        if (!parse_optional(&flags.testonly, scope->get_value("testonly"), origin, error))
             return {};
 
         return flags;
@@ -106,17 +112,17 @@ struct ScopeParsingTraits<CommonDeps> {
     static CommonDeps parse(Scope* scope, Span origin, Error* error) {
         CommonDeps deps;
 
-        if (!parse_optional(&deps.m_assert_no_deps, scope->get_value("assert_no_deps"), origin, error))
+        if (!parse_optional(&deps.assert_no_deps, scope->get_value("assert_no_deps"), origin, error))
             return {};
-        if (!parse_optional(&deps.m_data_deps, scope->get_value("data_deps"), origin, error))
+        if (!parse_optional(&deps.data_deps, scope->get_value("data_deps"), origin, error))
             return {};
-        if (!parse_optional(&deps.m_deps, scope->get_value("deps"), origin, error))
+        if (!parse_optional(&deps.deps, scope->get_value("deps"), origin, error))
             return {};
-        if (!parse_optional(&deps.m_public_deps, scope->get_value("public_deps"), origin, error))
+        if (!parse_optional(&deps.public_deps, scope->get_value("public_deps"), origin, error))
             return {};
-        if (!parse_optional(&deps.m_runtime_deps, scope->get_value("runtime_deps"), origin, error))
+        if (!parse_optional(&deps.runtime_deps, scope->get_value("runtime_deps"), origin, error))
             return {};
-        if (!parse_optional(&deps.m_write_runtime_deps, scope->get_value("write_runtime_deps"), origin, error))
+        if (!parse_optional(&deps.write_runtime_deps, scope->get_value("write_runtime_deps"), origin, error))
             return {};
 
         return deps;
@@ -128,9 +134,9 @@ struct ScopeParsingTraits<DependentConfigs> {
     static DependentConfigs parse(Scope* scope, Span origin, Error* error) {
         DependentConfigs configs;
 
-        if (!parse_optional(&configs.m_all_dependent_configs, scope->get_value("all_dependent_configs"), origin, error))
+        if (!parse_optional(&configs.all_dependent_configs, scope->get_value("all_dependent_configs"), origin, error))
             return {};
-        if (!parse_optional(&configs.m_public_configs, scope->get_value("public_configs"), origin, error))
+        if (!parse_optional(&configs.public_configs, scope->get_value("public_configs"), origin, error))
             return {};
 
         return configs;
@@ -142,30 +148,30 @@ struct ScopeParsingTraits<GeneralVars> {
     static GeneralVars parse(Scope* scope, Span origin, Error* error) {
         GeneralVars vars;
 
-        if (!parse_optional(&vars.m_check_includes, scope->get_value("check_includes"), origin, error))
+        if (!parse_optional(&vars.check_includes, scope->get_value("check_includes"), origin, error))
             return {};
-        if (!parse_optional(&vars.m_configs, scope->get_value("configs"), origin, error))
+        if (!parse_optional(&vars.configs, scope->get_value("configs"), origin, error))
             return {};
-        if (!parse_optional(&vars.m_data, scope->get_value("data"), origin, error))
+        if (!parse_optional(&vars.data, scope->get_value("data"), origin, error))
             return {};
-        if (!parse_optional(&vars.m_friend, scope->get_value("friend"), origin, error))
+        if (!parse_optional(&vars.friend_, scope->get_value("friend"), origin, error))
             return {};
-        if (!parse_optional(&vars.m_inputs, scope->get_value("inputs"), origin, error))
+        if (!parse_optional(&vars.inputs, scope->get_value("inputs"), origin, error))
             return {};
         if (const Value* metadata = scope->get_value("metadata")) {
             if (!metadata->typeck(Value::Kind::Scope, error, origin))
                 return {};
-            vars.m_metadata = *metadata;
+            vars.metadata = *metadata;
         }
-        if (!parse_optional(&vars.m_output_extension, scope->get_value("output_extension"), origin, error))
+        if (!parse_optional(&vars.output_extension, scope->get_value("output_extension"), origin, error))
             return {};
-        if (!parse_optional(&vars.m_output_name, scope->get_value("output_name"), origin, error))
+        if (!parse_optional(&vars.output_name, scope->get_value("output_name"), origin, error))
             return {};
-        if (!parse_optional(&vars.m_public, scope->get_value("public"), origin, error))
+        if (!parse_optional(&vars.public_, scope->get_value("public"), origin, error))
             return {};
-        if (!parse_optional(&vars.m_sources, scope->get_value("sources"), origin, error))
+        if (!parse_optional(&vars.sources, scope->get_value("sources"), origin, error))
             return {};
-        if (!parse_optional(&vars.m_visibility, scope->get_value("visibility"), origin, error))
+        if (!parse_optional(&vars.visibility, scope->get_value("visibility"), origin, error))
             return {};
 
         return vars;

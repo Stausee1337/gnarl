@@ -6,9 +6,13 @@
 
 #include "gnarl/error.h"
 #include "gnarl/lexer.h"
+#include "gnarl/label_pointer.h"
 #include "gnarl/scope.h"
 
 namespace gnarl {
+
+class ConfigNode;
+class TargetNode;
 
 class DependencyNode {
 public:
@@ -29,70 +33,70 @@ private:
 };
 
 struct CommonFlags {
-    std::vector<Spanned<std::string>> m_asmflags;
-    std::vector<Spanned<std::string>> m_cflags;
-    std::vector<Spanned<std::string>> m_cflags_c;
-    std::vector<Spanned<std::string>> m_cflags_cc;
-    std::vector<Spanned<std::string>> m_cflags_objc;
-    std::vector<Spanned<std::string>> m_cflags_objcc;
-    std::vector<Spanned<std::string>> m_defines;
-    std::vector<Spanned<std::string>> m_include_dirs;
-    std::vector<Spanned<std::string>> m_inputs;
-    std::vector<Spanned<std::string>> m_ldflags;
-    std::vector<Spanned<std::string>> m_lib_dirs;
-    std::vector<Spanned<std::string>> m_libs;
-    std::vector<Spanned<std::string>> m_precompiled_header;
-    std::vector<Spanned<std::string>> m_precompiled_source;
-    bool m_testonly = false;
+    std::vector<std::string> asmflags;
+    std::vector<std::string> cflags;
+    std::vector<std::string> cflags_c;
+    std::vector<std::string> cflags_cc;
+    std::vector<std::string> cflags_objc;
+    std::vector<std::string> cflags_objcc;
+    std::vector<std::string> defines;
+    std::vector<std::string> include_dirs;
+    std::vector<std::string> inputs;
+    std::vector<std::string> ldflags;
+    std::vector<std::string> lib_dirs;
+    std::vector<std::string> libs;
+    std::vector<std::string> precompiled_header;
+    std::vector<std::string> precompiled_source;
+    bool testonly = false;
 };
 
 struct CommonDeps {
-    std::vector<Spanned<std::string>> m_assert_no_deps;
-    std::vector<Spanned<std::string>> m_data_deps;
-    std::vector<Spanned<std::string>> m_deps;
-    std::vector<Spanned<std::string>> m_public_deps;
-    std::vector<Spanned<std::string>> m_runtime_deps;
-    std::vector<Spanned<std::string>> m_write_runtime_deps;
+    std::vector<std::string> assert_no_deps;
+    std::vector<LabelPointer<TargetNode>> data_deps;
+    std::vector<LabelPointer<TargetNode>> deps;
+    std::vector<LabelPointer<TargetNode>> public_deps;
+    std::vector<std::string> runtime_deps;
+    std::string write_runtime_deps;
 };
 
 struct DependentConfigs {
-    std::vector<Spanned<std::string>> m_all_dependent_configs;
-    std::vector<Spanned<std::string>> m_public_configs;
+    std::vector<LabelPointer<ConfigNode>> all_dependent_configs;
+    std::vector<LabelPointer<ConfigNode>> public_configs;
 };
 
 struct GeneralVars {
-    bool m_check_includes = false;
-    std::vector<Spanned<std::string>> m_configs;
-    std::vector<Spanned<std::string>> m_data;
-    std::vector<Spanned<std::string>> m_friend;
-    std::vector<Spanned<std::string>> m_inputs;
-    Value m_metadata;
-    Spanned<std::string> m_output_extension = Spanned(std::string());
-    Spanned<std::string> m_output_name = Spanned(std::string());
-    std::vector<Spanned<std::string>> m_public;
-    std::vector<Spanned<std::string>> m_sources;
-    std::vector<Spanned<std::string>> m_visibility;
+    bool check_includes = false;
+    std::vector<LabelPointer<ConfigNode>> configs;
+    std::vector<std::string> data;
+    std::vector<std::string> friend_;
+    std::vector<std::string> inputs;
+    Value metadata;
+    std::string output_extension;
+    std::string output_name;
+    std::vector<std::string> public_;
+    std::vector<std::string> sources;
+    std::vector<std::string> visibility;
 };
 
 struct ActionVars {
-    std::vector<Spanned<std::string>> args;
-    std::vector<Spanned<std::string>> bridge_header;
-    Spanned<std::string> depfile = Spanned(std::string());
-    std::vector<Spanned<std::string>> framework_dirs;
-    Spanned<std::string> mnemonic = Spanned(std::string());
-    std::vector<Spanned<std::string>> module_deps;
-    Spanned<std::string> module_name = Spanned(std::string());
-    std::vector<Spanned<std::string>> outputs;
-    std::vector<Spanned<std::string>> pool;
-    std::vector<Spanned<std::string>> public_inputs;
-    std::vector<Spanned<std::string>> response_file_contents;
-    Spanned<std::string> script = Spanned(std::string());
-    std::vector<Spanned<std::string>> sources;
+    std::vector<std::string> args;
+    std::vector<std::string> bridge_header;
+    std::string depfile;
+    std::vector<std::string> framework_dirs;
+    std::string mnemonic;
+    std::vector<std::string> module_deps;
+    std::string module_name;
+    std::vector<std::string> outputs;
+    std::vector<std::string> pool;
+    std::vector<std::string> public_inputs;
+    std::vector<std::string> response_file_contents;
+    std::string script;
+    std::vector<std::string> sources;
 };
 
 struct CopyVars {
-    std::vector<Spanned<std::string>> outputs;
-    std::vector<Spanned<std::string>> sources;
+    std::vector<std::string> outputs;
+    std::vector<std::string> sources;
 };
 
 struct BinaryVars {
@@ -100,19 +104,19 @@ struct BinaryVars {
 };
 
 struct GeneratedFileVars {
-    Spanned<std::string> contents = Spanned(std::string());
-    std::vector<Spanned<std::string>> data_keys;
+    std::string contents;
+    std::vector<std::string> data_keys;
     bool rebase = false;
-    std::vector<Spanned<std::string>> walk_keys;
-    Spanned<std::string> output_conversion = Spanned(std::string());
-    std::vector<Spanned<std::string>> outputs;
+    std::vector<std::string> walk_keys;
+    std::string output_conversion;
+    std::vector<std::string> outputs;
     bool collect_validations_metadata = false;
-    std::vector<Spanned<std::string>> walk_deps;
-    std::vector<Spanned<std::string>> dep_keys;
+    std::vector<LabelPointer<TargetNode>> walk_deps;
+    std::vector<std::string> dep_keys;
 };
 
 struct GroupVars {
-    std::vector<Spanned<std::string>> public_inputs;
+    std::vector<std::string> public_inputs;
 };
 
 class ConfigNode final : public DependencyNode {
@@ -129,8 +133,8 @@ private:
         Error* error);
 
     CommonFlags m_flags;
-    std::vector<Spanned<std::string>> m_configs;
-    std::vector<Spanned<std::string>> m_visibility;
+    std::vector<LabelPointer<ConfigNode>> m_configs;
+    std::vector<std::string> m_visibility;
 };
 
 class TargetNode final : public DependencyNode {
