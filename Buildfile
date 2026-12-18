@@ -18,6 +18,7 @@ static_library(
         'modules/gnarl/error.cc',
         'modules/gnarl/lexer.cc',
         'modules/gnarl/parser.cc',
+        'modules/gnarl/label.cc',
         'modules/gnarl/nodes.cc',
         'modules/gnarl/build_nodes.cc',
         'modules/gnarl/build_root.cc',

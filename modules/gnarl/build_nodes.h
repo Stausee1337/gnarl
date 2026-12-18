@@ -33,7 +33,7 @@ private:
     Span m_span;
 };
 
-struct CommonFlags {
+struct CommonFlags final {
     std::vector<std::string> asmflags;
     std::vector<std::string> cflags;
     std::vector<std::string> cflags_c;
@@ -51,7 +51,7 @@ struct CommonFlags {
     bool testonly = false;
 };
 
-struct CommonDeps {
+struct CommonDeps final {
     std::vector<std::string> assert_no_deps;
     std::vector<LabelPointer<TargetNode>> data_deps;
     std::vector<LabelPointer<TargetNode>> deps;
@@ -60,12 +60,12 @@ struct CommonDeps {
     std::string write_runtime_deps;
 };
 
-struct DependentConfigs {
+struct DependentConfigs final {
     std::vector<LabelPointer<ConfigNode>> all_dependent_configs;
     std::vector<LabelPointer<ConfigNode>> public_configs;
 };
 
-struct GeneralVars {
+struct GeneralVars final {
     bool check_includes = false;
     std::vector<LabelPointer<ConfigNode>> configs;
     std::vector<std::string> data;
@@ -79,7 +79,7 @@ struct GeneralVars {
     std::vector<std::string> visibility;
 };
 
-struct ActionVars {
+struct ActionVars final {
     std::vector<std::string> args;
     std::vector<std::string> bridge_header;
     std::string depfile;
@@ -95,16 +95,16 @@ struct ActionVars {
     std::vector<std::string> sources;
 };
 
-struct CopyVars {
+struct CopyVars final {
     std::vector<std::string> outputs;
     std::vector<std::string> sources;
 };
 
-struct BinaryVars {
+struct BinaryVars final {
     bool complete_static_lib = false;
 };
 
-struct GeneratedFileVars {
+struct GeneratedFileVars final {
     std::string contents;
     std::vector<std::string> data_keys;
     bool rebase = false;
@@ -116,7 +116,7 @@ struct GeneratedFileVars {
     std::vector<std::string> dep_keys;
 };
 
-struct GroupVars {
+struct GroupVars final {
     std::vector<std::string> public_inputs;
 };
 

@@ -61,10 +61,20 @@ struct ValueParsingTraits<std::string> {
 
 template <typename T>
 struct ValueParsingTraits<LabelPointer<T>> {
-    static LabelPointer<T> parse(Value value, Span, Error* error) {
+    static LabelPointer<T> parse(Value value, Span call_span, Error* error) {
         if (!value.typeck(Value::Kind::String, error))
             return {};
-        return {};
+        const std::string& name = value.as_string();
+
+        std::optional<Label> label = Label::parse(
+            name,
+            value.origin() ? *value.origin() : call_span,
+            error
+        );
+        if (error->has_error())
+            return {};
+
+        return LabelPointer<T>(*label);
     }
 };
 

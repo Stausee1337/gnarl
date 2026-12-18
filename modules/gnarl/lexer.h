@@ -75,22 +75,6 @@ private:
 
 };
 
-template <typename T>
-struct Spanned {
-    Spanned(T value) : m_value(value), m_span(Span())
-    {}
-
-    Spanned(T value, Span span) : m_value(value), m_span(span)
-    {}
-
-    const T& get() const { return m_value; }
-    const Span& span() const { return m_span; }
-
-private:
-    T m_value;
-    Span m_span;
-};
-
 enum class TokenKind {
     Error,
     EOS,
