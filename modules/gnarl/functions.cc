@@ -3,12 +3,12 @@
 #include <iostream>
 #include <optional>
 #include <span>
-#include <sstream>
 #include <string.h>
 #include <unordered_map>
 #include <sys/stat.h>
 
 #include "basic/format.h"
+#include "basic/string.h"
 #include "gnarl/error.h"
 #include "gnarl/nodes.h"
 #include "gnarl/path_io.h"
@@ -854,17 +854,15 @@ Value builtin_string_join(Scope* scope, Error* error, const Span& call_span, con
     if (!list_value.typeck(Value::Kind::List, error))
         return Value();
     const std::vector<Value>& list = list_value.as_list();
-
-    std::stringstream stream;
-    for (auto iterator = list.begin(); iterator != list.end(); ++iterator) {
-        if (iterator != list.begin())
-            stream << delimiter;
-        if (!iterator->typeck(Value::Kind::String, error))
+    std::vector<std::string_view> strings;
+    strings.reserve(list.size());
+    for (const Value& value : list) {
+        if (!value.typeck(Value::Kind::String, error))
             return Value();
-        stream << iterator->as_string();
+        strings.push_back(value.as_string());
     }
 
-    return Value(nullptr, stream.str());
+    return Value(nullptr, join(delimiter, strings));
 }
 
 Value builtin_string_replace(Scope* scope, Error* error, const Span& call_span, const std::vector<Value>& args) {
@@ -886,7 +884,7 @@ Value builtin_string_replace(Scope* scope, Error* error, const Span& call_span, 
         return Value();
     const std::string& mew = new_value.as_string();
 
-    uint64_t max_split = -1;
+    uint64_t max_replacements = -1;
     if (args.size() > 3) {
         const Value& maxsplit_value = args[3];
         if (!maxsplit_value.typeck(Value::Kind::Integer, error))
@@ -898,54 +896,10 @@ Value builtin_string_replace(Scope* scope, Error* error, const Span& call_span, 
             *error = Error(span, "Requested number of replacements is not positive");
             return Value();
         }
-        max_split = maxsplit;
+        max_replacements = maxsplit;
     }
 
-    if (str.size() <= old.size()) {
-        if (str == old) return Value(nullptr, std::string(mew));
-        return Value(nullptr, std::string(str));
-    }
-    if (old.empty())
-        return Value(nullptr, std::string(str));
-
-    std::stringstream result;
-    uint64_t split_count = 0;
-    auto current = str.begin();
-    while (current != str.end() && split_count < max_split) {
-        auto match = std::search(current, str.end(), old.begin(), old.end());
-        if (match == str.end())
-            break;
-
-        result << std::string(current, match);
-        result << mew;
-        current = match + old.size();
-        split_count++;
-    }
-
-    result << std::string(current, str.end());
-    return Value(nullptr, result.str());
-}
-
-std::string_view chop_by_delim(std::string_view* string, std::string_view delimiter) {
-    if (delimiter.empty()) {
-        std::string_view result = *string;
-        *string = "";
-        return result;
-    }
-
-    std::string_view original = *string;
-    auto match = std::search(
-        original.begin(), original.end(),
-        delimiter.begin(), delimiter.end());
-
-    if (match == original.end()) {
-        *string = "";
-        return original;
-    }
-
-    size_t segment_size = match - original.begin();
-    *string = original.substr(segment_size + delimiter.size());
-    return original.substr(0, segment_size);
+    return Value(nullptr, replace(str, old, mew, max_replacements));
 }
 
 Value builtin_string_split(Scope* scope, Error* error, const Span& call_span, const std::vector<Value>& args) {
@@ -973,10 +927,8 @@ Value builtin_string_split(Scope* scope, Error* error, const Span& call_span, co
     }
 
     std::vector<Value> result;
-    while (string.length()) {
-        std::string_view segment = chop_by_delim(&string, delimiter);
-        result.push_back(Value(nullptr, std::string(segment)));
-    }
+    for (std::string& segment : split(string, delimiter))
+        result.emplace_back(nullptr, std::move(segment));
 
     return Value(nullptr, std::move(result));
 }

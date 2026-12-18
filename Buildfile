@@ -8,6 +8,7 @@ static_library(
         'modules/basic/assertions.cc',
         'modules/basic/format.cc',
         'modules/basic/integer.cc',
+        'modules/basic/string.cc',
     ],
 )
 
