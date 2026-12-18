@@ -4,6 +4,7 @@
 #include <memory>
 #include <string>
 
+#include "gnarl/conversions.h"
 #include "gnarl/error.h"
 #include "gnarl/lexer.h"
 #include "gnarl/label_pointer.h"
@@ -119,11 +120,30 @@ struct GroupVars {
     std::vector<std::string> public_inputs;
 };
 
+ActionVars parse_action_vars(Scope* scope, Span origin, Error* error);
+BinaryVars parse_binary_vars(Scope* scope, Span origin, Error* error);
+CommonDeps parse_common_deps(Scope* scope, Span origin, Error* error);
+CommonFlags parse_common_flags(Scope* scope, Span origin, Error* error);
+CopyVars parse_copy_vars(Scope* scope, Span origin, Error* error);
+DependentConfigs parse_dependent_configs(Scope* scope, Span origin, Error* error);
+GeneralVars parse_general_vars(Scope* scope, Span origin, Error* error);
+GeneratedFileVars parse_generated_file_vars(Scope* scope, Span origin, Error* error);
+GroupVars parse_group_vars(Scope* scope, Span origin, Error* error);
+
 class ConfigNode final : public DependencyNode {
 public:
     ConfigNode(std::string label, Span span)
         : DependencyNode(std::move(label), span)
     {}
+
+    const CommonFlags& flags() const { return m_flags; }
+    CommonFlags& flags() { return m_flags; }
+
+    const std::vector<LabelPointer<ConfigNode>>& configs() const { return m_configs; }
+    std::vector<LabelPointer<ConfigNode>>& configs() { return m_configs; }
+
+    const std::vector<std::string>& visibility() const { return m_visibility; }
+    std::vector<std::string>& visibility() { return m_visibility; }
 
 private:
     friend std::unique_ptr<ConfigNode> parse_config_node(
@@ -158,6 +178,33 @@ public:
     {}
 
     Type type() const { return m_type; }
+
+    const ActionVars& action() const { return m_action; }
+    ActionVars& action() { return m_action; }
+
+    const CopyVars& copy() const { return m_copy; }
+    CopyVars& copy() { return m_copy; }
+
+    const BinaryVars& binary() const { return m_binary; }
+    BinaryVars& binary() { return m_binary; }
+
+    const GeneratedFileVars& generated_file() const { return m_generated_file; }
+    GeneratedFileVars& generated_file() { return m_generated_file; }
+
+    const GroupVars& group() const { return m_group; }
+    GroupVars& group() { return m_group; }
+
+    const CommonFlags& flags() const { return m_flags; }
+    CommonFlags& flags() { return m_flags; }
+
+    const CommonDeps& deps() const { return m_deps; }
+    CommonDeps& deps() { return m_deps; }
+
+    const DependentConfigs& dependent_configs() const { return m_dependent_configs; }
+    DependentConfigs& dependent_configs() { return m_dependent_configs; }
+
+    const GeneralVars& general() const { return m_general; }
+    GeneralVars& general() { return m_general; }
 
 private:
     friend std::unique_ptr<TargetNode> parse_target_node(
