@@ -11,11 +11,14 @@ namespace gnarl {
 
 Error::Error(const Position& position, std::string message, std::string help)
     : data(std::make_unique<Data>(position, message, help))
-{}
+{
+    capture_source_context();
+}
 
 Error::Error(const Span& span, std::string message, std::string help)
     : data(std::make_unique<Data>(span.start(), message, help)) {
     append_span(span);
+    capture_source_context();
 }
 
 Error::Error(const BaseNode* node, std::string message, std::string help)
@@ -25,6 +28,7 @@ Error::Error(const BaseNode* node, std::string message, std::string help)
         data->position = span.start();
         append_span(span);
     }
+    capture_source_context();
 }
 
 Error::Error(const Error& other) {
@@ -32,12 +36,19 @@ Error::Error(const Error& other) {
         data = std::make_unique<Data>(*other.data);
 }
 
+void Error::capture_source_context() {
+    const SourceFile* file = data->position.file();
+    if (file == nullptr)
+        return;
+
+    data->source_path = file->path().string();
+    data->source_line = file->get_line(data->position.lineno());
+}
+
 void Error::print_to_stdout() const {
     DCHECK(has_error());
 
-    const SourceFile* file = position().file();
-
-    if (file == nullptr) {
+    if (data->source_path.empty()) {
         print("ERROR: {}\n", message());
         if (help().size())
             print("{}\n", help());
@@ -45,13 +56,13 @@ void Error::print_to_stdout() const {
     }
 
     print("ERROR at {}:{}:{}: {}\n", 
-            file->path().string(),
+            data->source_path,
             position().lineno(),
             position().column(),
             message()
     );
 
-    std::string_view source = file->get_line(position().lineno());
+    std::string_view source = data->source_line;
     print("{}\n", source);
 
     size_t offset = position().column() - 1;

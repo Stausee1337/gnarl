@@ -60,6 +60,8 @@ public:
     void print_to_stdout() const;
 
 private:
+    void capture_source_context();
+
     struct Data {
         Data(Position position, std::string message, std::string help) 
             : position(position),
@@ -69,6 +71,8 @@ private:
         Position position;
         std::string message;
         std::string help;
+        std::string source_path;
+        std::string source_line;
 
         std::vector<Error> suberrors;
         std::vector<Span> spans;
