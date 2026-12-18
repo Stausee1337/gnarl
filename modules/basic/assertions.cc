@@ -4,7 +4,7 @@
 
 #include "basic/assertions.h"
 
-namespace assertions {
+namespace basic {
 
 [[noreturn]] void DCheck(const char* condition, const Location& location) {
     fprintf(stderr, "%s:%u: %s: ", location.filename, location.lineno, location.function_name);

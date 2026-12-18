@@ -34,7 +34,7 @@ Value LiteralNode::evaluate(Scope* scope, Error* error) const {
                 return Value();
             }
             int64_t result;
-            if (!i64_from_ascii(value.data(), value.size(), &result)) {
+            if (!basic::i64_from_ascii(value.data(), value.size(), &result)) {
                 *error = Error(get_span(), "This doesn't look like an integer");
                 return Value();
             }

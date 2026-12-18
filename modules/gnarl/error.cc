@@ -49,13 +49,13 @@ void Error::print_to_stdout() const {
     DCHECK(has_error());
 
     if (data->source_path.empty()) {
-        print("ERROR: {}\n", message());
+        basic::print("ERROR: {}\n", message());
         if (help().size())
-            print("{}\n", help());
+            basic::print("{}\n", help());
         return;
     }
 
-    print("ERROR at {}:{}:{}: {}\n", 
+    basic::print("ERROR at {}:{}:{}: {}\n",
             data->source_path,
             position().lineno(),
             position().column(),
@@ -63,7 +63,7 @@ void Error::print_to_stdout() const {
     );
 
     std::string_view source = data->source_line;
-    print("{}\n", source);
+    basic::print("{}\n", source);
 
     size_t offset = position().column() - 1;
     if (data->spans.size()) {
@@ -71,13 +71,13 @@ void Error::print_to_stdout() const {
             ? data->spans[0].end().column() - position().column() - 1
             : source.length() - position().column();
 
-        print("{:>$}{:->$}\n", "^", offset, "", length);
+        basic::print("{:>$}{:->$}\n", "^", offset, "", length);
     } else {
-        print("{:>$}\n", "^", offset);
+        basic::print("{:>$}\n", "^", offset);
     }
 
     if (help().size())
-        print("{}\n", help());
+        basic::print("{}\n", help());
 
     // TODO: print suberrors
 }

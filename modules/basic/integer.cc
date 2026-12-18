@@ -1,7 +1,7 @@
 
 #include "basic/integer.h"
 
-namespace gnarl {
+namespace basic {
 
 // Integer parsing algorithm adapted for C++ from:
 // https://github.com/rust-lang/rust/blob/b935f37/library/core/src/num/mod.rs#L1708

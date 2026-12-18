@@ -4,7 +4,7 @@
 
 #include <stdint.h>
 
-namespace assertions {
+namespace basic {
 
 #define _IMPL_CHECK(call, condition)    \
     do {                                \
@@ -16,10 +16,10 @@ namespace assertions {
 
 // TODO: only activate if debug build
 #define DCHECK(condition) \
-    _IMPL_CHECK(::assertions::DCheck(#condition), condition)
+    _IMPL_CHECK(::basic::DCheck(#condition), condition)
 
 #define ABORT(message) \
-    ::assertions::Abort(message)
+    ::basic::Abort(message)
 
 struct Location {
 

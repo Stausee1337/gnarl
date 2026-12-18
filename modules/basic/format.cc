@@ -7,7 +7,7 @@
 
 #include "basic/format.h"
 
-namespace gnarl {
+namespace basic {
 
 void Formatter::write(std::string_view string) {
     fwrite(string.data(), string.size(), 1, m_file);

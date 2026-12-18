@@ -310,7 +310,7 @@ Value builtin_filter_include(Scope* scope, Error* error, const Span& call_span, 
     if (!argumentck("filter_include", args, call_span, error, 2))
         return Value();
 
-    print("TODO: implement filter_include(). Requires pattern egine\n");
+    basic::print("TODO: implement filter_include(). Requires pattern egine\n");
 
     return Value(nullptr, std::vector<Value>());
 }
@@ -862,7 +862,7 @@ Value builtin_string_join(Scope* scope, Error* error, const Span& call_span, con
         strings.push_back(value.as_string());
     }
 
-    return Value(nullptr, join(delimiter, strings));
+    return Value(nullptr, basic::join(delimiter, strings));
 }
 
 Value builtin_string_replace(Scope* scope, Error* error, const Span& call_span, const std::vector<Value>& args) {
@@ -899,7 +899,7 @@ Value builtin_string_replace(Scope* scope, Error* error, const Span& call_span, 
         max_replacements = maxsplit;
     }
 
-    return Value(nullptr, replace(str, old, mew, max_replacements));
+    return Value(nullptr, basic::replace(str, old, mew, max_replacements));
 }
 
 Value builtin_string_split(Scope* scope, Error* error, const Span& call_span, const std::vector<Value>& args) {
@@ -927,7 +927,7 @@ Value builtin_string_split(Scope* scope, Error* error, const Span& call_span, co
     }
 
     std::vector<Value> result;
-    for (std::string& segment : split(string, delimiter))
+    for (std::string& segment : basic::split(string, delimiter))
         result.emplace_back(nullptr, std::move(segment));
 
     return Value(nullptr, std::move(result));
@@ -1009,7 +1009,7 @@ Value builtin_declare_args(Scope* scope,
     if (error->has_error())
         return Value();
 
-    print("TODO: declare args\n");
+    basic::print("TODO: declare args\n");
 
     // TODO: actually declare the args
     block.evaluate(scope, error);
@@ -1330,7 +1330,7 @@ Value builtin_set_defaults(Scope* scope,
         return Value();
     const std::string& name = name_value.as_string();
 
-    print("TODO: set_defaults block: {}\n", name.c_str());
+    basic::print("TODO: set_defaults block: {}\n", name.c_str());
 
     return Value();
 }

@@ -3,7 +3,7 @@
 
 #include "basic/string.h"
 
-namespace gnarl {
+namespace basic {
 
 std::string join(std::string_view delimiter, const std::vector<std::string_view>& values) {
     std::stringstream result;

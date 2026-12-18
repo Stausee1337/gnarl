@@ -10,7 +10,7 @@
 #include "basic/assertions.h"
 #include "basic/integer.h"
 
-namespace gnarl {
+namespace basic {
 
 class Formatter final {
 public:

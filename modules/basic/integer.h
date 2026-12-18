@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <stdint.h>
 
-namespace gnarl {
+namespace basic {
 
 template<typename T>
 inline constexpr bool is_integer = false;

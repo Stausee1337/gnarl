@@ -6,7 +6,7 @@
 #include <string_view>
 #include <vector>
 
-namespace gnarl {
+namespace basic {
 
 std::string join(std::string_view delimiter, const std::vector<std::string_view>& values);
 
