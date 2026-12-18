@@ -37,6 +37,17 @@ repeat:
     goto repeat;
 }
 
+
+std::optional<PathParser::Component> PathParser::last() {
+    std::optional<Component> last_component = std::nullopt;
+
+    Component component;
+    while (advance(component))
+        last_component = component;
+
+    return last_component;
+}
+
 bool PathParser::parse_next_component(Component& component) {
     Iterator start = m_current;
     m_current = std::find(m_current, m_path.end(), '/');

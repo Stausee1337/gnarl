@@ -7,6 +7,7 @@
 #include <string_view>
 #include <vector>
 #include <string>
+#include <optional>
 
 namespace gnarl {
 
@@ -37,6 +38,7 @@ public:
 
 
     bool advance(Component& component);
+    std::optional<Component> last();
 
 private:
     friend class PathView;
