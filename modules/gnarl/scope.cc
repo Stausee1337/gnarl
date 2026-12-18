@@ -194,7 +194,7 @@ std::unique_ptr<Scope> Scope::make_closure() const {
         ABORT("parentless scope in make_closure");
 
     closured->m_file = &file();
-    closured->m_build_root = &build_root();
+    closured->m_build_root = get_build_root();
 
     Error error;
     merge_into(*closured.get(), MergeOptions{}, Span(), &error);
@@ -203,14 +203,16 @@ std::unique_ptr<Scope> Scope::make_closure() const {
     return closured;
 }
 
-BuildRoot& Scope::build_root() const {
+BuildRoot* Scope::get_build_root() const {
     if (m_build_root)
-        return *m_build_root;
-    if (parent())
-        return parent()->build_root();
+        return m_build_root;
+    if (parent()) {
+        BuildRoot* parent_build_root = parent()->get_build_root();
+        if (parent_build_root) return parent_build_root;
+    }
     if (base_scope())
-        return base_scope()->build_root();
-    ABORT("Scope::build_root() called on a scope with no build root");
+        return base_scope()->get_build_root();
+    return nullptr;
 }
 
 const SourceFile& Scope::file() const {

@@ -118,7 +118,11 @@ void do_build_node(TargetNode::Type type, Scope* scope, Error* error, Span span,
     if (error->has_error())
         return;
 
-    BuildRoot& build_root = scope->build_root();
+    BuildRoot* build_root = scope->get_build_root();
+    if (!build_root) {
+        *error = Error(span, "Target declaration outside a build root");
+        return;
+    }
     std::unique_ptr<Scope> owned_scope = std::make_unique<Scope>(scope);
     block.evaluate_in_scope(owned_scope.get(), error);
     if (error->has_error())
@@ -128,7 +132,7 @@ void do_build_node(TargetNode::Type type, Scope* scope, Error* error, Span span,
         type, target_name, owned_scope.get(), span, error);
     if (error->has_error())
         return;
-    build_root.add_node(std::move(node), error);
+    build_root->add_node(std::move(node), error);
 }
 
 void do_config_node(Scope* scope,
@@ -136,7 +140,11 @@ void do_config_node(Scope* scope,
                     Span span,
                     std::string_view target_name,
                     const BlockNode& block) {
-    BuildRoot& build_root = scope->build_root();
+    BuildRoot* build_root = scope->get_build_root();
+    if (!build_root) {
+        *error = Error(span, "Config declaration outside a build root");
+        return;
+    }
     std::unique_ptr<Scope> owned_scope = std::make_unique<Scope>(scope);
     block.evaluate_in_scope(owned_scope.get(), error);
     if (error->has_error())
@@ -146,7 +154,7 @@ void do_config_node(Scope* scope,
         target_name, owned_scope.get(), span, error);
     if (error->has_error())
         return;
-    build_root.add_node(std::move(node), error);
+    build_root->add_node(std::move(node), error);
 }
 
 Value builtin_assert(Scope* scope, Error* error, const Span& call_span, const std::vector<Value>& args) {
@@ -445,9 +453,10 @@ Value builtin_import(Scope* scope, Error* error, const Span& call_span, const st
         return Value();
     const std::string& path = path_value.as_string();
 
-    Span span = path_value.origin() ? *path_value.origin() : call_span;
+    Workspace* workspace = Workspace::current();
+    DCHECK(workspace);
 
-    const Scope* import_scope = scope->build_root().import_from(path, scope, span, call_span, error);
+    const Scope* import_scope = workspace->import_from(scope, path, error);
     if (error->has_error()) 
         return Value();
 

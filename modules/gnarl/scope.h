@@ -61,8 +61,9 @@ public:
         return m_templates;
     }
 
-    BuildRoot& build_root() const;
-    bool is_build_root() const { return file().origin() == SourceFile::BuildRoot; }
+    BuildRoot* build_root() const { return m_build_root; }
+    BuildRoot* get_build_root() const;
+    bool is_build_root() const { return get_build_root() != nullptr; }
 
     void add_attribute(const AttributeKey<>* key);
 
