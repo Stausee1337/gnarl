@@ -21,6 +21,7 @@ namespace gnarl {
     LFF(forward_variables_from)             \
     LFF(filter_include)                     \
     LFF(get_path_info)                      \
+    LFF(get_label_info)                     \
     LFF(getenv)                             \
     LFF(import)                             \
     LFF(len)                                \

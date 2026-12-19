@@ -426,6 +426,48 @@ Value builtin_get_path_info(Scope* scope, Error* error, const Span& call_span, c
     return get_path_info_impl(scope, std::span(path_strings), kind, false);
 }
 
+
+Value builtin_get_label_info(Scope* scope, Error* error, const Span& call_span, const std::vector<Value>& args) {
+    if (!argumentck("get_label_info", args, call_span, error, 2))
+        return Value();
+
+    const Value& label_value = args[0];
+    if (!label_value.typeck(Value::Kind::String, error))
+        return Value();
+    const std::string& label_string = label_value.as_string();
+
+    const Value& what_value = args[1];
+    if (!what_value.typeck(Value::Kind::String, error))
+        return Value();
+    const std::string& what = what_value.as_string();
+
+    std::optional<Label> label = Label::parse(
+        label_string,
+        label_value.origin() ? *label_value.origin() : call_span,
+        error
+    );
+    if (error->has_error())
+        return Value();
+
+    Path current_path(scope->file().path().parent());
+    Path target_path = label->is_local()
+        ? current_path
+        : resolve_unique(label->path(), current_path);
+
+    if (what == "name") {
+        return Value(nullptr, std::string(label->name()));
+    } else if (what == "dir") {
+        return Value(nullptr, std::string(target_path.string()));
+    } else if (what == "label_no_toolchain") {
+        std::string label_str = "//" + std::string(target_path.string()) + ":" + std::string(label->name());
+        return Value(nullptr, std::move(label_str));
+    } else {
+        Span span = what_value.origin() ? *what_value.origin() : call_span;
+        *error = Error(span, "Unknown value for 'what'");
+        return Value();
+    }
+}
+
 Value builtin_getenv(Scope* scope, Error* error, const Span& call_span, const std::vector<Value>& args) {
     if (!argumentck("getenv", args, call_span, error, 1))
         return Value();
