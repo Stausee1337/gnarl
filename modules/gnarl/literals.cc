@@ -200,7 +200,7 @@ private:
 
     State detect() {
         segment_begin = current_char;
-        switch (*current_char) {
+        switch (*(current_char++)) {
             case '\\':
                 return State::Escape;
             case '$':
@@ -222,17 +222,14 @@ private:
     }
 
     State escape() {
-        char c = *std::next(current_char);
+        char c = *current_char;
         if (c == '\\' || c == '$' || c == '"')
-            segment_begin = std::next(current_char);
-        else
             segment_begin = current_char;
         ++current_char;
         return State::Normal;
     }
 
     State special_detect() {
-        ++current_char;
         segment_begin = current_char;
         if (current_char == literal_end) {
             make_error("$ at the end of string",
