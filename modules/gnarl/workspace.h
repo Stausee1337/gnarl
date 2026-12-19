@@ -37,9 +37,11 @@ public:
     static void destroy(Workspace* workspace);
     static Workspace* current();
 
-    BuildRoot* get_or_load_build_root(PathView path, Error* error);
-    BuildRoot* get_cached_build_root(PathView path);
-    const BuildRoot* get_cached_build_root(PathView path) const;
+    BuildRoot* get_or_load_build_root(PathView path, Error* error) {
+        return get_or_load_build_root(path, Span(), error);
+    }
+
+    BuildRoot* get_or_load_build_root(PathView path, Span origin, Error* error);
     const auto& build_roots() const { return m_build_root_cache; }
     const Scope* import_from(const Scope* scope, PathView path, Error* error);
 

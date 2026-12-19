@@ -72,17 +72,23 @@ const Scope* Workspace::import_from(const Scope* scope, PathView path, Error* er
     return scope_ptr;
 }
 
-BuildRoot* Workspace::get_or_load_build_root(PathView path, Error* error) {
-    Path build_root_path = normalize(path);
-    build_root_path += "BUILD.gn";
+BuildRoot* Workspace::get_or_load_build_root(PathView path, Span origin, Error* error) {
+    DCHECK(path.is_source_absolute());
+
+    Path build_root_path = Path(path);
+    Path build_root_file_path = build_root_path + "BUILD.gn";
 
     auto cached = m_build_root_cache.find(build_root_path);
     if (cached != m_build_root_cache.end())
         return cached->second.get();
 
-    std::unique_ptr<SourceFile> source_file = SourceFile::load(SourceFile::BuildRoot, build_root_path, error);
-    if (error->has_error())
+    std::unique_ptr<SourceFile> source_file = SourceFile::load(SourceFile::BuildRoot, build_root_file_path, error);
+    if (error->has_error()) {
+        *error = Error(origin,
+                       "Missing build root '" + std::string(build_root_file_path.string()) + "'",
+                       "The label refers to a directory without a BUILD.gn file");
         return nullptr;
+    }
     DCHECK(source_file);
     const SourceFile& source_file_ref = *source_file;
 
@@ -90,36 +96,22 @@ BuildRoot* Workspace::get_or_load_build_root(PathView path, Error* error) {
     if (error->has_error())
         return nullptr;
 
-    std::unique_ptr<BuildRoot> build_root = std::make_unique<BuildRoot>(EvaluatedSourceFile{
-        .file = std::move(source_file),
-        .scope = nullptr,
-        .body = std::move(body)
-    });
+    std::unique_ptr<BuildRoot> build_root = std::make_unique<BuildRoot>(
+        Path(build_root_path),
+        EvaluatedSourceFile{
+            .file = std::move(source_file),
+            .scope = nullptr,
+            .body = std::move(body)
+        }
+    );
     build_root->m_file_data.scope = std::make_unique<Scope>(globals(), source_file_ref, build_root.get());
 
     build_root->m_file_data.body->evaluate(build_root->m_file_data.scope.get(), error);
-    if (error->has_error())
-        return nullptr;
 
     BuildRoot* build_root_ptr = build_root.get();
-
     m_build_root_cache.emplace(std::move(build_root_path), std::move(build_root));
+
     return build_root_ptr;
 }
 
-BuildRoot* Workspace::get_cached_build_root(PathView path) {
-    Path build_root_path = normalize(path);
-    build_root_path += "BUILD.gn";
-    auto cached = m_build_root_cache.find(build_root_path);
-    return cached == m_build_root_cache.end() ? nullptr : cached->second.get();
 }
-
-const BuildRoot* Workspace::get_cached_build_root(PathView path) const {
-    Path build_root_path = normalize(path);
-    build_root_path += "BUILD.gn";
-    auto cached = m_build_root_cache.find(build_root_path);
-    return cached == m_build_root_cache.end() ? nullptr : cached->second.get();
-}
-
-}
-

@@ -38,16 +38,19 @@ public:
     }
 
     const NodeMap& nodes() const { return m_nodes; }
+    const Path& path() const { return m_path; }
 
     Scope& owned_scope() { return *m_file_data.scope; }
 
-    explicit BuildRoot(EvaluatedSourceFile file_data)
-        : m_file_data(std::move(file_data))
+    explicit BuildRoot(Path path, EvaluatedSourceFile file_data)
+        : m_path(std::move(path)),
+        m_file_data(std::move(file_data))
     {}
 
 private:
     friend class Workspace;
 
+    Path m_path;
     EvaluatedSourceFile m_file_data;
     NodeMap m_nodes;
 };

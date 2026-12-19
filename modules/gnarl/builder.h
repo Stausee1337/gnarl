@@ -33,7 +33,7 @@ private:
     std::unique_ptr<BaseNode> m_dotfile_body;
 
     std::deque<BuildRoot*> m_pending;
-    std::unordered_set<BuildRoot*> m_queued;
+    std::unordered_set<BuildRoot*> m_resolved_roots;
 };
 
 }

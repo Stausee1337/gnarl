@@ -79,6 +79,7 @@ public:
     PathParser components() const;
 
     Path& operator+=(PathView view);
+    Path operator+(PathView view) const;
 
 private:
     std::string m_data;

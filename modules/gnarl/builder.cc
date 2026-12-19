@@ -48,29 +48,18 @@ bool Builder::resolve_pointer(LabelPointer<T>& pointer, BuildRoot* current_root,
     Path current_path(current_root->owned_scope().file().path().parent());
     Path target_path = label.is_local()
         ? current_path
-        : normalize(resolve_unique(label.path(), current_path));
+        : resolve_unique(label.path(), current_path);
 
     BuildRoot* target_root = current_root;
     if (!label.is_local()) {
-        Path build_file(target_path);
-        build_file += "BUILD.gn";
-        if (!pathexists(build_file)) {
-            *error = Error(label.span(),
-                           "Missing build root '" + std::string(target_path.string()) + "'",
-                           "The label refers to a directory without a BUILD.gn file");
+        target_root = workspace->get_or_load_build_root(target_path, label.span(), error);
+        if (target_root == nullptr)
             return false;
-        }
 
-        target_root = workspace->get_cached_build_root(target_path);
-        if (target_root == nullptr) {
-            target_root = workspace->get_or_load_build_root(target_path, error);
-            if (error->has_error()) {
-                error->append_span(label.span());
-                return false;
-            }
-        }
+        if (error->has_error())
+            return false;
 
-        if (m_queued.insert(target_root).second)
+        if (m_resolved_roots.insert(target_root).second)
             m_pending.push_back(target_root);
     }
 
@@ -131,7 +120,7 @@ void Builder::resolve_node_tree(PathView root, Error* error) {
         return;
 
     m_pending.push_back(initial_root);
-    m_queued.insert(initial_root);
+    m_resolved_roots.insert(initial_root);
 
     while (!m_pending.empty() && !error->has_error()) {
         BuildRoot* current_root = m_pending.front();
@@ -152,8 +141,6 @@ void Builder::resolve_node_tree(PathView root, Error* error) {
             }
         }
     }
-
-    basic::print("Resolved {} build roots\n", m_queued.size());
 }
 
 }

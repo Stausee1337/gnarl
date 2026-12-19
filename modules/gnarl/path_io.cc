@@ -98,6 +98,13 @@ Path& Path::operator+=(PathView view) {
     return *this;
 }
 
+
+Path Path::operator+(PathView view) const {
+    Path result(*this);
+    result += view;
+    return result;
+}
+
 PathView::PathView(const PathParser::Component& component) {
     switch (component.kind) {
         case PathParser::Component::Normal:
