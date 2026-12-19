@@ -50,6 +50,10 @@ public:
     void append_span(const Span& span) {
         DCHECK(has_error());
         data->spans.push_back(span);
+        if (data->position.file() == nullptr) {
+            data->position = span.start();
+        }
+        capture_source_context();
     }
 
     void append_suberror(const Error& suberror) {

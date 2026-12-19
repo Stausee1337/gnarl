@@ -43,7 +43,7 @@ public:
 
     BuildRoot* get_or_load_build_root(PathView path, Span origin, Error* error);
     const auto& build_roots() const { return m_build_root_cache; }
-    const Scope* import_from(const Scope* scope, PathView path, Error* error);
+    const Scope* import_from(const Scope* scope, PathView path, Span origin, Error* error);
 
     Scope& globals() const { return *m_globals.get(); }
     const Path& source_dir() const { return m_source_dir; }

@@ -40,7 +40,7 @@ Workspace::Context::~Context() {
     current_workspace = nullptr;
 }
 
-const Scope* Workspace::import_from(const Scope* scope, PathView path, Error* error) {
+const Scope* Workspace::import_from(const Scope* scope, PathView path, Span origin, Error* error) {
     const SourceFile& source_file = scope->file();
     Path file_path = resolve_unique(path, source_file.path().parent());
 
@@ -49,8 +49,10 @@ const Scope* Workspace::import_from(const Scope* scope, PathView path, Error* er
         return entry->second.scope.get();
 
     std::unique_ptr<SourceFile> import_file = SourceFile::load(SourceFile::Import, file_path, error);
-    if (error->has_error())
+    if (error->has_error()) {
+        error->append_span(origin);
         return nullptr;
+    }
     DCHECK(import_file);
 
     std::unique_ptr<BaseNode> body = import_file->parse(error);

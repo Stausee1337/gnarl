@@ -456,7 +456,11 @@ Value builtin_import(Scope* scope, Error* error, const Span& call_span, const st
     Workspace* workspace = Workspace::current();
     DCHECK(workspace);
 
-    const Scope* import_scope = workspace->import_from(scope, path, error);
+    const Scope* import_scope = workspace->import_from(
+        scope,
+        path,
+        path_value.origin() ? *path_value.origin() : call_span,
+        error);
     if (error->has_error()) 
         return Value();
 
