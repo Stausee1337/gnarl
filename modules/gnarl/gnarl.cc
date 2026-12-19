@@ -9,6 +9,7 @@
 #include "gnarl/scope.h"
 #include "gnarl/path_io.h"
 #include "gnarl/build_root.h"
+#include "gnarl/builder.h"
 
 namespace gnarl {
 
@@ -17,14 +18,23 @@ enum class ExitCode : int {
     Failure,
 };
 
-void run_gnarl(Workspace& workspace, ExitCode* exit_code) {
+void run_gnarl(ExitCode* exit_code) {
     Error error;
-    std::unique_ptr<BuildRoot> source_root = workspace.create_build_root("//BUILD.gn", &error);
+
+    std::optional<Builder> maybe_builder = Builder::initialize(&error);
     if (error.has_error()) {
         error.print_to_stdout();
         *exit_code = ExitCode::Failure;
         return;
     }
+
+    BuildRoot* source_root = Workspace::current()->get_or_load_build_root("//", &error);
+    if (error.has_error()) {
+        error.print_to_stdout();
+        *exit_code = ExitCode::Failure;
+        return;
+    }
+    (void)source_root;
 }
 
 }
@@ -33,17 +43,12 @@ int main() {
     gnarl::Workspace::Options options {
         .source_dir = std::filesystem::current_path(),
     };
-    gnarl::Error error;
-    gnarl::Workspace* workspace = gnarl::Workspace::create(options, &error);
-    if (error.has_error()) {
-        error.print_to_stdout();
-        return static_cast<int>(gnarl::ExitCode::Failure);
-    }
+    gnarl::Workspace* workspace = gnarl::Workspace::create(options);
 
     gnarl::ExitCode code;
     {
         gnarl::Workspace::Context ctx(workspace);
-        gnarl::run_gnarl(*workspace, &code);
+        gnarl::run_gnarl(&code);
     }
 
     gnarl::Workspace::destroy(workspace);

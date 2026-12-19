@@ -21,6 +21,7 @@ static_library(
         'modules/gnarl/parser.cc',
         'modules/gnarl/label.cc',
         'modules/gnarl/nodes.cc',
+        'modules/gnarl/builder.cc',
         'modules/gnarl/build_nodes.cc',
         'modules/gnarl/build_root.cc',
         'modules/gnarl/value.cc',

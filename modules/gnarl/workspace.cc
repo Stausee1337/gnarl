@@ -15,48 +15,9 @@ Workspace::Workspace(Workspace::Options options)
     m_globals = std::make_unique<Scope>(new Scope());
 }
 
-Workspace* Workspace::create(Workspace::Options options, Error* error) {
+Workspace* Workspace::create(Workspace::Options options) {
     Workspace* workspace = new Workspace(options);
- 
-    {
-        Workspace::Context ctx(workspace); // FIXME: this is terrible
-        if (!workspace->initialize(error)) {
-            delete workspace;
-            return nullptr;
-        }
-    }
-
     return workspace;
-}
-
-bool Workspace::initialize(Error* error) {
-    Path gnarlfile = normalize("//.gnarl");
-    if (!pathexists(gnarlfile)) {
-        *error = Error(Span(), "Missing .gnarl file in source directory", "Please create a .gnarl file in the source directory");
-        return false;
-    }
-
-    std::unique_ptr<SourceFile> source_file = load_source_file(SourceFile::Other, gnarlfile, error);
-    if (error->has_error())
-        return false;
-    DCHECK(source_file);
-
-    std::unique_ptr<BaseNode> body = source_file->parse(error);
-    if (error->has_error())
-        return false;
-
-    m_initialization_file = std::move(source_file);
-    std::unique_ptr<Scope> owned_scope = std::make_unique<Scope>(
-        *m_globals, *m_initialization_file.get(), nullptr);
-
-    body->evaluate(owned_scope.get(), error);
-    if (error->has_error())
-        return false;
-
-    owned_scope->merge_into(*m_globals.get(), Scope::MergeOptions{}, Span(), error);
-
-    m_initialization_body = std::move(body);
-    return !error->has_error();
 }
 
 void Workspace::destroy(Workspace* workspace) {
@@ -79,14 +40,6 @@ Workspace::Context::~Context() {
     current_workspace = nullptr;
 }
 
-std::unique_ptr<SourceFile> Workspace::load_source_file(SourceFile::Origin origin, PathView path, Error* error) {
-    std::unique_ptr<SourceFile> source_file = SourceFile::load(origin, path, error);
-    if (error->has_error())
-        return nullptr;
-
-    return source_file;
-}
-
 const Scope* Workspace::import_from(const Scope* scope, PathView path, Error* error) {
     const SourceFile& source_file = scope->file();
     Path file_path = resolve_unique(path, source_file.path().parent());
@@ -95,7 +48,7 @@ const Scope* Workspace::import_from(const Scope* scope, PathView path, Error* er
     if (entry != m_import_cache.end())
         return entry->second.scope.get();
 
-    std::unique_ptr<SourceFile> import_file = load_source_file(SourceFile::Import, file_path, error);
+    std::unique_ptr<SourceFile> import_file = SourceFile::load(SourceFile::Import, file_path, error);
     if (error->has_error())
         return nullptr;
     DCHECK(import_file);
@@ -119,8 +72,11 @@ const Scope* Workspace::import_from(const Scope* scope, PathView path, Error* er
     return scope_ptr;
 }
 
-std::unique_ptr<BuildRoot> Workspace::create_build_root(PathView path, Error* error) {
-    std::unique_ptr<SourceFile> source_file = load_source_file(SourceFile::BuildRoot, path, error);
+BuildRoot* Workspace::get_or_load_build_root(PathView path, Error* error) {
+    Path build_root_path(path);
+    build_root_path += "BUILD.gn";
+
+    std::unique_ptr<SourceFile> source_file = SourceFile::load(SourceFile::BuildRoot, build_root_path, error);
     if (error->has_error())
         return nullptr;
     DCHECK(source_file);
@@ -141,7 +97,10 @@ std::unique_ptr<BuildRoot> Workspace::create_build_root(PathView path, Error* er
     if (error->has_error())
         return nullptr;
 
-    return build_root;
+    BuildRoot* build_root_ptr = build_root.get();
+
+    m_build_root_cache.emplace(std::move(build_root_path), std::move(build_root));
+    return build_root_ptr;
 }
 
 }

@@ -33,29 +33,24 @@ public:
         std::string source_dir;
     };
 
-    static Workspace* create(Options options, Error* error);
+    static Workspace* create(Options options);
     static void destroy(Workspace* workspace);
     static Workspace* current();
 
-    std::unique_ptr<BuildRoot> create_build_root(PathView path, Error* error);
+    BuildRoot* get_or_load_build_root(PathView path, Error* error);
     const Scope* import_from(const Scope* scope, PathView path, Error* error);
 
     Scope& globals() const { return *m_globals.get(); }
     const Path& source_dir() const { return m_source_dir; }
 
-    std::unique_ptr<SourceFile> load_source_file(SourceFile::Origin origin, PathView path, Error* error);
-
 private:
     Workspace(Options options);
-
-    bool initialize(Error* error);
 
     Path m_source_dir;
 
     // contians all global variables
     std::unique_ptr<Scope> m_globals;
-    std::unique_ptr<SourceFile> m_initialization_file;
-    std::unique_ptr<BaseNode> m_initialization_body;
+    std::unordered_map<Path, std::unique_ptr<BuildRoot>, PathHash, PathEq> m_build_root_cache;
     std::unordered_map<Path, EvaluatedSourceFile, PathHash, PathEq> m_import_cache;
 };
 

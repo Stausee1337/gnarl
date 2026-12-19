@@ -26,9 +26,7 @@ private:
         : m_span(span),
         m_path(path),
         m_name(name)
-    {
-        basic::print("Parsed label: {}:{}\n", m_path.string(), m_name);
-    }
+    { }
 
     Span m_span;
     Path m_path;
