@@ -329,7 +329,7 @@ Value get_path_info_impl(Scope* scope, std::span<const std::string> paths, PathI
     auto get_current_dir = [&currdir_cache, scope]() -> PathView {
         if (currdir_cache.has_value())
             return currdir_cache.value();
-        currdir_cache = scope->file().path();
+        currdir_cache = Path(scope->file().path().parent());
         return currdir_cache.value();
     };
 

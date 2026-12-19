@@ -237,30 +237,30 @@ bool strip_prefix(PathView path, PathView prefix, Path& result) {
     PathParser::Component cprefix;
     while (true) {
 
-        bool epath = path_parser.advance(cpath);
         bool eprefix = prefix_parser.advance(cprefix);
-
         if (!eprefix) break;
+
+        bool epath = path_parser.advance(cpath);
         if (!epath) return false;
+
         if (cpath != cprefix) return false;
     }
 
-    do {
+    while (path_parser.advance(cpath))
         result += cpath;
-    } while (path_parser.advance(cpath));
 
     return true;
 }
 
 Path resolve_unique(PathView path, PathView currdir) {
     if (path.is_source_absolute()) {
-         return normalize(path, /*keep_source_dir=*/ true);
+        return normalize(path, /*keep_source_dir=*/ true);
     } else if (path.is_absolute()) {
-         Path absolute = normalize(path);
-         Path result("//");
-         if (strip_prefix(absolute, source_dir(), result))
-             return result;
-         return absolute;
+        Path absolute = normalize(path);
+        Path result("//");
+        if (strip_prefix(absolute, source_dir(), result))
+            return result;
+        return absolute;
     }
     
     DCHECK(currdir.is_absolute() || currdir.is_source_absolute());
