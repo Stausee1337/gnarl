@@ -28,13 +28,15 @@ void run_gnarl(ExitCode* exit_code) {
         return;
     }
 
-    BuildRoot* source_root = Workspace::current()->get_or_load_build_root("//", &error);
+    Builder& builder = *maybe_builder;
+    builder.resolve_node_tree("//", &error);
     if (error.has_error()) {
         error.print_to_stdout();
         *exit_code = ExitCode::Failure;
         return;
     }
-    (void)source_root;
+
+    *exit_code = ExitCode::Success;
 }
 
 }

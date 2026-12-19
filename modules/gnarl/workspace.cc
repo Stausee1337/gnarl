@@ -73,8 +73,12 @@ const Scope* Workspace::import_from(const Scope* scope, PathView path, Error* er
 }
 
 BuildRoot* Workspace::get_or_load_build_root(PathView path, Error* error) {
-    Path build_root_path(path);
+    Path build_root_path = normalize(path);
     build_root_path += "BUILD.gn";
+
+    auto cached = m_build_root_cache.find(build_root_path);
+    if (cached != m_build_root_cache.end())
+        return cached->second.get();
 
     std::unique_ptr<SourceFile> source_file = SourceFile::load(SourceFile::BuildRoot, build_root_path, error);
     if (error->has_error())
@@ -101,6 +105,20 @@ BuildRoot* Workspace::get_or_load_build_root(PathView path, Error* error) {
 
     m_build_root_cache.emplace(std::move(build_root_path), std::move(build_root));
     return build_root_ptr;
+}
+
+BuildRoot* Workspace::get_cached_build_root(PathView path) {
+    Path build_root_path = normalize(path);
+    build_root_path += "BUILD.gn";
+    auto cached = m_build_root_cache.find(build_root_path);
+    return cached == m_build_root_cache.end() ? nullptr : cached->second.get();
+}
+
+const BuildRoot* Workspace::get_cached_build_root(PathView path) const {
+    Path build_root_path = normalize(path);
+    build_root_path += "BUILD.gn";
+    auto cached = m_build_root_cache.find(build_root_path);
+    return cached == m_build_root_cache.end() ? nullptr : cached->second.get();
 }
 
 }
