@@ -17,14 +17,11 @@ class TargetNode;
 
 class DependencyNode {
 public:
-    enum class Kind {
-        Config,
-        Target,
-    };
-
     virtual ~DependencyNode() = default;
 
-    virtual Kind kind() const = 0;
+    virtual ConfigNode* as_config_node();
+    virtual TargetNode* as_target_node();
+
     const std::string& label() const { return m_label; }
     const Span& span() const { return m_span; }
 
@@ -142,7 +139,7 @@ public:
         : DependencyNode(std::move(label), span)
     {}
 
-    Kind kind() const override { return Kind::Config; }
+    ConfigNode* as_config_node() override;
 
     const CommonFlags& flags() const { return m_flags; }
     CommonFlags& flags() { return m_flags; }
@@ -185,7 +182,7 @@ public:
           m_type(type)
     {}
 
-    Kind kind() const override { return Kind::Target; }
+    TargetNode* as_target_node() override;
 
     Type type() const { return m_type; }
 

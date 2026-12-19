@@ -2,6 +2,22 @@
 
 namespace gnarl {
 
+ConfigNode* DependencyNode::as_config_node() {
+    return nullptr;
+}
+
+TargetNode* DependencyNode::as_target_node() {
+    return nullptr;
+}
+
+ConfigNode* ConfigNode::as_config_node() {
+    return this;
+}
+
+TargetNode* TargetNode::as_target_node() {
+    return this;
+}
+
 CommonFlags parse_common_flags(Scope* scope, Span origin, Error* error) {
     CommonFlags flags;
 
