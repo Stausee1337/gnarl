@@ -946,7 +946,7 @@ Value builtin_defined(Scope* scope, Error* error, const Span& call_span, const L
     }
 
     if (auto ident = node->as_identifier())
-        return Value(nullptr, scope->has_value(ident->tok().value()));
+        return Value(nullptr, scope->get_value(ident->tok().value()) != nullptr);
 
     auto accessor = node->as_accessor();
     IdentifierNode identifier(accessor->base());
