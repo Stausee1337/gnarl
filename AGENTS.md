@@ -1,7 +1,12 @@
 
 ## Setup
  - use `build/gen.py` to gnererat ninja build files
- - run `ninja -C out` to build the project
+ - run `ninja -C out gnarl` to build the gnarl executable
+ - run `ninja -C out tests` to build and run tests
+ - resources on how tests work include:
+   - `tests/basic_tests.cc`
+   - `basic/test.cc` and `basic/test.h`
+   - `build/gen.py`
 
 ## Code Style
  - minimize code complexity, especially useless checking like the presence of `Workspace::current()`

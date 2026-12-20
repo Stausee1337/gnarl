@@ -9,6 +9,7 @@ static_library(
         'modules/basic/format.cc',
         'modules/basic/integer.cc',
         'modules/basic/string.cc',
+        'modules/basic/test.cc',
     ],
 )
 
@@ -39,5 +40,14 @@ executable(
     name = 'gnarl',
     sources = [ 'modules/gnarl/gnarl.cc' ],
     deps = [ ':gnarl_lib', ':basic' ],
+)
+
+test_executable(
+    name = 'tests',
+    sources = [
+        'modules/basic/test_main.cc',
+        'tests/basic_tests.cc',
+    ],
+    deps = [ ':basic' ],
 )
 

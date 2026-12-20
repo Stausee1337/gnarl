@@ -12,3 +12,7 @@ rule link
   command = $ld $cflags $ldflags -o $out -Wl,--start-group $in $libs -Wl,--end-group $solibs
   description = LINK $out
 
+rule run_tests
+  command = ./$in && touch $out
+  description = TEST $in
+

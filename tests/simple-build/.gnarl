@@ -1,3 +1,4 @@
+# Some basic GN variable stubs
 current_cpu = "x64"
 current_os = "linux"
 current_toolchain = "//toolchain:linux"

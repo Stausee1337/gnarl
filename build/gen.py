@@ -20,6 +20,7 @@ SCRIPT_DIR = os.path.dirname(__file__)
 T_STATIC_LIB = 0
 T_SHARED_LIB = 1
 T_EXECUTABLE = 2
+T_TEST_EXECUTABLE = 3
 
 def with_context(f):
     @functools.wraps(f)
@@ -85,6 +86,21 @@ def executable(context, *, name, sources=[], deps=[], cflags=[]):
         env={'cflags': cflags + context['cflags']}
     )
 
+@with_context
+def test_executable(context, *, name, sources=[], deps=[], cflags=[]):
+    name = ensure_string("name", name)
+    sources = ensure_string_list("sources", sources)
+    deps = ensure_string_list("deps", deps)
+    cflags = ensure_string_list("cflags", cflags)
+
+    if len(deps) > 0:
+        deps = context.resolve_deps(deps)
+
+    context.define_target(
+        T_TEST_EXECUTABLE, name, sources, deps,
+        env={'cflags': cflags + context['cflags']}
+    )
+
 class Target:
     __slots__ = ('context', 'kind', 'name', 'sources', 'deps', 'env')
 
@@ -103,6 +119,8 @@ class Target:
             return f"{self.name}{self.context.shared_ext}"
         elif self.kind == T_EXECUTABLE:
             return f"{self.name}{self.context.executable_ext}"
+        elif self.kind == T_TEST_EXECUTABLE:
+            return f"{self.name}.bin"
 
 class Context(dict):
     __slots__ = ('deps')
@@ -112,6 +130,7 @@ class Context(dict):
             "print": print,
             "static_library": static_library,
             "executable": executable,
+            "test_executable": test_executable,
         }
         self.deps = {}
 
@@ -159,6 +178,15 @@ class Context(dict):
                     [t.output_name() for t in target.deps if t.kind == T_SHARED_LIB],
                     {'ldflags': self.ldflags, 'cflags': self.cflags}
                 )
+            elif target.kind == T_TEST_EXECUTABLE:
+                builder.link(
+                    target.output_name(),
+                    objfiles,
+                    [t.output_name() for t in target.deps if t.kind == T_STATIC_LIB],
+                    [t.output_name() for t in target.deps if t.kind == T_SHARED_LIB],
+                    {'ldflags': self.ldflags, 'cflags': self.cflags}
+                )
+                builder.run_tests(target.name, target.output_name())
         return builder.stmts
 
     def rebase_escape_path(self, path, *, is_out):
@@ -221,6 +249,11 @@ class BuildBuilder:
     def link(self, name, objfiles, libs, solibs, vars):
         vars = {**vars, 'libs': libs, 'solibs': solibs}
         self.build("link", objfiles, name, libs + solibs, vars)
+
+    def run_tests(self, name, executable):
+        force = f"{name}.force"
+        self.build("phony", [], force, [], {})
+        self.build("run_tests", executable, name, [force], {})
 
 def setup_build_flags(context, options):
     cflags = os.environ.get('CFLAGS', ' ').split()
