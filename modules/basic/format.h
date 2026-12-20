@@ -169,6 +169,12 @@ inline void print(FixedString message, Args... args) {
 }
 
 template<typename ...Args>
+inline void eprint(FixedString message, Args... args) {
+    Formatter formatter(stderr);
+    format(formatter, message, args...);
+}
+
+template<typename ...Args>
 inline void format(Formatter& fmt, FixedString message, Args... args) {
     ParameterArray<Args...> parameters(args...);
     format_impl(fmt, message, parameters);
