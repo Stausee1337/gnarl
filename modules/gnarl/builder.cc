@@ -72,7 +72,7 @@ bool Builder::resolve_pointer(LabelPointer<T>& pointer, BuildRoot* current_root,
     }
 
     constexpr bool is_config_node = std::is_same_v<Node, ConfigNode>;
-    if (dependency->as_config_node() && !is_config_node) {
+    if ((bool)(dependency->as_config_node()) != is_config_node) {
         *error = Error(label.span(),
                        "Node '" + label.name() + "' has the wrong type",
                        "The label is used where a different node type is required");
