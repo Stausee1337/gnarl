@@ -9,6 +9,7 @@ static_library(
         'modules/basic/format.cc',
         'modules/basic/integer.cc',
         'modules/basic/string.cc',
+        'modules/basic/getopts.cc',
         'modules/basic/test.cc',
     ],
 )
@@ -47,6 +48,7 @@ test_executable(
     sources = [
         'modules/basic/test_main.cc',
         'tests/basic_tests.cc',
+        'modules/basic/getopts_tests.cc',
     ],
     deps = [ ':basic' ],
 )
