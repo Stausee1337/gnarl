@@ -141,6 +141,10 @@ void Builder::resolve_node_tree(PathView root, Error* error) {
             }
         }
     }
+
+    for (BuildRoot* root : m_resolved_roots) {
+        basic::print("Resolved build root: {}\n", root->path().string());
+    }
 }
 
 }

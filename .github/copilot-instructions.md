@@ -19,20 +19,23 @@ python3 build/gen.py --generate-compilation-database
 
 Build a specific target with `ninja -C out gnarl`, or a single object such as `ninja -C out modules/gnarl/parser.o`. The generator defaults to `clang++` and `ar`, but honors `CXX`, `AR`, `CFLAGS`, `LDFLAGS`, and `LIBFLAGS`.
 
-There is currently no test suite, test runner, or separate lint command in the repository. Compilation uses C++20 with warnings enabled (`-Wall`, `-Wextra`, and related flags); use a successful Ninja build as the available validation check. `out/compile_commands.json` can be generated for clangd and tooling.
+There is currently no test suite, test runner, single-test command, or separate lint command in the repository. Compilation uses C++20 with warnings enabled (`-Wall`, `-Wextra`, and related flags); use a successful Ninja build as the available validation check. `out/compile_commands.json` can be generated for clangd and tooling.
 
 ## Architecture
 
-- `Buildfile` defines three generated build targets: the reusable `basic` static library, the `gnarl_lib` static library, and the `gnarl` executable. `build/gen.py` evaluates the Python-like Buildfile declarations, resolves target dependencies, and writes Ninja rules from `build/linux.ninja.tmpl`.
-- The executable creates a `Workspace` rooted at the current directory. Workspace initialization requires and evaluates `//.gnarl` to populate global values, then the current entry point attempts to load and evaluate `//BUILD.gn`.
+- `Buildfile` defines the reusable `basic` static library, the `gnarl_lib` static library, and the `gnarl` executable. `build/gen.py` evaluates the Python-like declarations and writes Ninja rules using `build/linux.ninja.tmpl`; source lists must be updated there when adding C++ files.
+- The executable creates a process-wide `Workspace` rooted at the current directory. `Builder::initialize` requires and evaluates `//.gnarl` into global values, then build-root loading evaluates `BUILD.gn` files and resolves their dependency labels.
 - Source processing follows a fixed pipeline: `SourceFile::load` reads and caches a file; `Lexer` produces spanned tokens; `Parser` builds an AST of `BaseNode` subclasses; AST evaluation executes against a `Scope`; and `Value` objects carry typed results and source-origin spans.
-- `BuildRoot` owns the evaluated scope and dependency nodes for one build file. Imports are resolved relative to the importing source file and cached by normalized path. Target-like blocks evaluate in a child scope and are converted into typed `DependencyNode` instances.
-- `Scope` provides lexical lookup, mutable assignment, closures, templates, value merging, and build-root/file context. `functions.cc` implements the GN-like builtins and target declarations that bridge evaluated language code to scopes and build nodes.
-- `path_io`, `source_file`, and `error` centralize path normalization, file I/O, source line tracking, and diagnostics. Preserve source spans when adding language behavior so errors remain actionable.
+- `BuildRoot` owns the evaluated scope and dependency nodes for one build file. Imports and external labels are resolved relative to the importing source file and cached by normalized path. Target-like blocks evaluate in child scopes and become typed `DependencyNode` instances.
+- `Scope` provides lexical lookup, nearest mutable assignment, closures, templates, value merging, and build-root/file context. `functions.cc` implements GN-like builtins and target declarations that bridge evaluated language code to scopes and build nodes.
+- `Builder` walks pending build roots, resolves local and cross-root `LabelPointer`s, validates target/config types, and reports source-aware errors. `path_io`, `source_file`, and `error` centralize path normalization, file I/O, source-line tracking, and diagnostics.
 
 ## Repository-specific conventions
 
 - Keep the separation between `basic` utilities and `gnarl` runtime code. New runtime code normally belongs under `modules/gnarl` and must be added explicitly to the `gnarl_lib` source list in `Buildfile`.
+- Include local headers using their full module-relative path, such as `#include "gnarl/value.h"` or `#include "basic/string.h"`, rather than relying on the including file's directory.
+- Define class methods in the corresponding `.cc` file for that class; keep header definitions for small, intentionally inline operations and templates.
+- Keep implementation simple and avoid defensive checks that only create downstream errors, especially redundant checks around the established `Workspace::current()` context lifetime.
 - AST nodes are owned with `std::unique_ptr`, are non-copyable, and expose typed `as_*()` queries. Evaluation returns `Value`; mutating expressions use `evaluate_set` on assignable nodes.
 - Values are strongly typed (`Boolean`, `Integer`, `String`, `List`, and `Scope`) and retain an optional originating `Span`. Use `Value::typeck` and propagate `Error` rather than silently coercing unsupported types.
 - Scope lookup walks parent scopes; assignments update the nearest mutable binding for identifiers, while member/subscript assignment operates on list or scope values. Scope merges explicitly control clobbering, private names, exclusions, and usage tracking.

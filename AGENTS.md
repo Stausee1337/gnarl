@@ -1,0 +1,15 @@
+
+## Setup
+ - use `build/gen.py` to gnererat ninja build files
+ - run `ninja -G out` to build the project
+
+## Code Style
+ - minimize code complexity, especially useless checking like the presence of `Workspace::current()`
+ or things that cause resasonalbe downstream errors
+ - avoid liberal use of closures, use them only in the case of highly local state, choose classes or
+   structs for more complex state
+ - Import even local header files with the full module relative path, e.g. `#include
+   "module/gnarl/file.h"` instead of `#include "file.h"`.
+ - Implement methods of a class defined in a header file in the corresponding `.cc` file, not in
+   some other `.cc` file, unless there is a good reason like in the case of `evaluate.cc`
+
