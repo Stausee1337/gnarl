@@ -1,0 +1,20 @@
+executable("simple") {
+  sources = [ "//src/main.cc" ]
+  deps = [ ":dynamic_lib", ":static_lib" ]
+}
+
+shared_library("dynamic_lib") {
+  sources = [
+    "//src/dynamic-lib.cc",
+    "//src/dynamic-lib.h",
+  ]
+  libs = [ "m" ]
+}
+
+static_library("static_lib") {
+  sources = [
+    "//src/static-lib.cc",
+    "//src/static-lib.h",
+  ]
+  deps = [ "//third_party/foo:foo" ]
+}

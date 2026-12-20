@@ -1,7 +1,7 @@
 
 ## Setup
  - use `build/gen.py` to gnererat ninja build files
- - run `ninja -G out` to build the project
+ - run `ninja -C out` to build the project
 
 ## Code Style
  - minimize code complexity, especially useless checking like the presence of `Workspace::current()`
