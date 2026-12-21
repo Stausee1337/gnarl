@@ -1,5 +1,7 @@
+#include <math.h>
+
 #include "foo.h"
 
 int foo_value() {
-  return 43;
+  return static_cast<int>(sqrt(64)) + 39;
 }

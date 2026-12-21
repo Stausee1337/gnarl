@@ -17,4 +17,6 @@
    "module/gnarl/file.h"` instead of `#include "file.h"`.
  - Implement methods of a class defined in a header file in the corresponding `.cc` file, not in
    some other `.cc` file, unless there is a good reason like in the case of `evaluate.cc`
+ - Functions, methods and file names should use `snake_case` while type names should use 
+   `PascalCase` going forward
 

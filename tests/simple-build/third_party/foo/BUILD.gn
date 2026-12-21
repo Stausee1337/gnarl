@@ -1,3 +1,4 @@
 source_set("foo") {
   sources = [ "foo.cc", "foo.h" ]
+  libs = [ "m" ]
 }
