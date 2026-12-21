@@ -127,6 +127,7 @@ void do_build_node(TargetNode::Type type, Scope* scope, Error* error, Span span,
     block.evaluate_in_scope(owned_scope.get(), error);
     if (error->has_error())
         return;
+    owned_scope->detatch_from_parent();
 
     std::unique_ptr<TargetNode> node = parse_target_node(
         type, target_name, owned_scope.get(), span, error);
@@ -149,6 +150,7 @@ void do_config_node(Scope* scope,
     block.evaluate_in_scope(owned_scope.get(), error);
     if (error->has_error())
         return;
+    owned_scope->detatch_from_parent();
 
     std::unique_ptr<ConfigNode> node = parse_config_node(
         target_name, owned_scope.get(), span, error);
@@ -441,13 +443,10 @@ Value builtin_get_label_info(Scope* scope, Error* error, const Span& call_span, 
         return Value();
     const std::string& what = what_value.as_string();
 
-    Path declaration_root = label_value.declaration_root()
-        ? *label_value.declaration_root()
-        : Label::declaration_root(*scope);
     std::optional<Label> label = Label::parse(
         label_string,
         label_value.origin() ? *label_value.origin() : call_span,
-        declaration_root,
+        Label::declaration_root(*scope),
         error
     );
     if (error->has_error())

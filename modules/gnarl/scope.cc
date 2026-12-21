@@ -72,9 +72,6 @@ void Scope::mark_as_used(std::string_view name) const {
 }
 
 void Scope::set_value(std::string_view name, Value&& value) {
-    Path root = declaration_root();
-    if (root.size())
-        value.inherit_declaration_root(root);
     m_values[name] = ValueInfo { .value = value, .used = false };
 }
 
@@ -84,8 +81,12 @@ const Scope* Scope::parent() const {
 }
 
 void Scope::detatch_from_parent() {
+    const SourceFile* file = &this->file();
+    BuildRoot* build_root = get_build_root();
     m_mutable_parent = nullptr;
     m_const_parent = nullptr;
+    m_file = file;
+    m_build_root = build_root;
 }
 
 Scope::ValueMap Scope::get_values() const {
@@ -217,16 +218,6 @@ BuildRoot* Scope::get_build_root() const {
     if (base_scope())
         return base_scope()->get_build_root();
     return nullptr;
-}
-
-Path Scope::declaration_root() const {
-    if (BuildRoot* root = get_build_root())
-        return root->path();
-    if (m_file)
-        return Path(m_file->path().parent());
-    if (parent())
-        return parent()->declaration_root();
-    return Path();
 }
 
 const SourceFile& Scope::file() const {

@@ -74,13 +74,6 @@ public:
             return nullptr;
         return &m_origin.value();
     }
-    // Kept with the value so scope inheritance and merges retain label context.
-    const Path* declaration_root() const {
-        if (!m_declaration_root)
-            return nullptr;
-        return &*m_declaration_root;
-    }
-    void inherit_declaration_root(const Path& root);
     void set_origin(const Span& span) {
         m_origin = span;
     }
@@ -152,7 +145,6 @@ private:
     };
 
     std::optional<Span> m_origin;
-    std::optional<Path> m_declaration_root;
 };
 
 }

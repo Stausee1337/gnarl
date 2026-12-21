@@ -138,7 +138,7 @@ TEST(LabelDeclarationContextAndIdentity) {
     return true;
 }
 
-TEST(MergedValuesKeepDeclaringRoots) {
+TEST(MergedValuesUseActiveBuildRootForLabels) {
     gnarl::Workspace* workspace = gnarl::Workspace::create({
         .source_dir = std::filesystem::current_path().string(),
     });
@@ -186,9 +186,126 @@ TEST(MergedValuesKeepDeclaringRoots) {
         gnarl::CommonDeps deps;
         ASSERT(gnarl::parse_from_scope(&deps, &receiving_scope, gnarl::Span(), &error));
         ASSERT_EQ(deps.deps.size(), 1u);
-        ASSERT_EQ(deps.deps[0].label().target_root().string(), "//owner");
+        ASSERT_EQ(deps.deps[0].label().target_root().string(), "//receiving");
         ASSERT_EQ(deps.data_deps.size(), 1u);
-        ASSERT_EQ(deps.data_deps[0].label().target_root().string(), "//import");
+        ASSERT_EQ(deps.data_deps[0].label().target_root().string(), "//receiving");
+    }
+    gnarl::Workspace::destroy(workspace);
+    return true;
+}
+
+TEST(DetachedNodeScopesRetainContextAndOnlyParseLocalFields) {
+    gnarl::Workspace* workspace = gnarl::Workspace::create({
+        .source_dir = std::filesystem::current_path().string(),
+    });
+    {
+        gnarl::Workspace::Context context(workspace);
+        gnarl::SourceFile file(
+            gnarl::SourceFile::BuildRoot,
+            gnarl::Path("//scope-context/BUILD.gn"),
+            "group(\"dep\") {}\n"
+            "static_library(\"target\") {\n"
+            "  assert(sources == \"parent sources\")\n"
+            "  assert(cflags == 7)\n"
+            "  deps = [\":dep\"]\n"
+            "}\n"
+            "config(\"cfg\") {\n"
+            "  assert(cflags == 7)\n"
+            "}\n");
+        gnarl::BuildRoot root(gnarl::Path("//scope-context"), {});
+        gnarl::Scope scope(workspace->globals(), file, &root);
+        scope.set_value("sources", gnarl::Value(nullptr, std::string("parent sources")));
+        scope.set_value("cflags", gnarl::Value(nullptr, int64_t{7}));
+
+        gnarl::Scope detached(&scope);
+        detached.detatch_from_parent();
+        ASSERT_EQ(&detached.file(), &file);
+        ASSERT_EQ(detached.get_build_root(), &root);
+
+        gnarl::Error error;
+        std::unique_ptr<gnarl::BaseNode> body = file.parse(&error);
+        ASSERT(!error.has_error());
+        body->evaluate(&scope, &error);
+        ASSERT(!error.has_error());
+
+        gnarl::DependencyNode* target_node = root.get_node("target");
+        ASSERT(target_node != nullptr);
+        auto* target = target_node->as_target_node();
+        ASSERT(target != nullptr);
+        ASSERT(target->general().sources.empty());
+        ASSERT(target->flags().cflags.empty());
+        ASSERT_EQ(target->deps().deps.size(), 1u);
+        ASSERT_EQ(target->deps().deps[0].label().target_root().string(), "//scope-context");
+
+        gnarl::DependencyNode* config_node = root.get_node("cfg");
+        ASSERT(config_node != nullptr);
+        auto* config = config_node->as_config_node();
+        ASSERT(config != nullptr);
+        ASSERT(config->flags().cflags.empty());
+    }
+    gnarl::Workspace::destroy(workspace);
+    return true;
+}
+
+TEST(TemplateInvocationUsesBuildRootAndImportsCannotDeclareNodes) {
+    gnarl::Workspace* workspace = gnarl::Workspace::create({
+        .source_dir = std::filesystem::current_path().string(),
+    });
+    {
+        gnarl::Workspace::Context context(workspace);
+        gnarl::SourceFile import_file(
+            gnarl::SourceFile::Import,
+            gnarl::Path("//defs/build_defs.gn"),
+            "template(\"wrapped_target\") {\n"
+            "  static_library(target_name) {\n"
+            "    deps = [\":dependency\"]\n"
+            "  }\n"
+            "}\n");
+        gnarl::SourceFile build_file(
+            gnarl::SourceFile::BuildRoot,
+            gnarl::Path("//invoking/BUILD.gn"),
+            "wrapped_target(\"target\") {}\n");
+        gnarl::Scope import_scope(workspace->globals(), import_file, nullptr);
+        gnarl::Error error;
+
+        std::unique_ptr<gnarl::BaseNode> import_body = import_file.parse(&error);
+        ASSERT(!error.has_error());
+        import_body->evaluate(&import_scope, &error);
+        ASSERT(!error.has_error());
+
+        gnarl::BuildRoot root(gnarl::Path("//invoking"), {});
+        gnarl::Scope build_scope(workspace->globals(), build_file, &root);
+        import_scope.merge_into(
+            build_scope,
+            {.mark_as_used = false, .skip_private_variables = false},
+            gnarl::Span(),
+            &error);
+        ASSERT(!error.has_error());
+
+        std::unique_ptr<gnarl::BaseNode> build_body = build_file.parse(&error);
+        ASSERT(!error.has_error());
+        build_body->evaluate(&build_scope, &error);
+        ASSERT(!error.has_error());
+
+        gnarl::DependencyNode* target_node = root.get_node("target");
+        ASSERT(target_node != nullptr);
+        auto* target = target_node->as_target_node();
+        ASSERT(target != nullptr);
+        ASSERT_EQ(target->deps().deps.size(), 1u);
+        ASSERT_EQ(target->deps().deps[0].label().target_root().string(), "//invoking");
+
+        gnarl::SourceFile invalid_import_file(
+            gnarl::SourceFile::Import,
+            gnarl::Path("//defs/invalid.gn"),
+            "group(\"invalid\") {}\n");
+        gnarl::Scope invalid_import_scope(
+            workspace->globals(), invalid_import_file, nullptr);
+        std::unique_ptr<gnarl::BaseNode> invalid_import_body =
+            invalid_import_file.parse(&error);
+        ASSERT(!error.has_error());
+        invalid_import_body->evaluate(&invalid_import_scope, &error);
+        ASSERT(error.has_error());
+        ASSERT_EQ(error.message(), "Not valid from an import");
     }
     gnarl::Workspace::destroy(workspace);
     return true;

@@ -84,7 +84,6 @@ public:
     Scope* base_scope() const { return m_base_scope; }
 
 private:
-    Path declaration_root() const;
     void delete_attribute(uintptr_t key);
     void set_attribute(uintptr_t key, const void* value);
     const void* query_attribute(uintptr_t key) const;
