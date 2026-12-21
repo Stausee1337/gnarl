@@ -1,0 +1,188 @@
+#include <filesystem>
+#include <string>
+#include <vector>
+
+#include "basic/test.h"
+#include "gnarl/build_nodes.h"
+#include "gnarl/conversions.h"
+#include "gnarl/error.h"
+#include "gnarl/label.h"
+#include "gnarl/scope.h"
+#include "gnarl/source_file.h"
+#include "gnarl/workspace.h"
+
+namespace gnarl {
+namespace {
+
+Value make_string(const SourceFile& file, std::string value, uint32_t line) {
+    Value result(nullptr, std::move(value));
+    result.set_origin(Span(
+        Position(&file, line, 1),
+        Position(&file, line, 2)));
+    return result;
+}
+
+Value make_list(std::vector<Value> values, const SourceFile& file) {
+    Value result(nullptr, std::move(values));
+    result.set_origin(Span(
+        Position(&file, 1, 1),
+        Position(&file, 1, 2)));
+    return result;
+}
+
+}
+}
+
+static_assert(gnarl::conversion::ValueParseable<bool>);
+static_assert(gnarl::conversion::ValueParseable<std::string>);
+static_assert(gnarl::conversion::ValueParseable<std::vector<std::string>>);
+static_assert(gnarl::conversion::ScopeParseable<gnarl::CommonDeps>);
+static_assert(!gnarl::conversion::ValueParseable<gnarl::CommonDeps>);
+static_assert(!gnarl::conversion::ValueParseable<std::vector<gnarl::CommonDeps>>);
+static_assert(!gnarl::conversion::ScopeParseable<bool>);
+
+TEST(ConversionParserDispatch) {
+    gnarl::Workspace* workspace = gnarl::Workspace::create({
+        .source_dir = std::filesystem::current_path().string(),
+    });
+    {
+        gnarl::Workspace::Context context(workspace);
+        gnarl::SourceFile file(
+            gnarl::SourceFile::BuildRoot,
+            gnarl::Path("//dispatch/BUILD.gn"),
+            "true\nnot a bool\n");
+        gnarl::Scope scope(workspace->globals(), file, nullptr);
+        gnarl::Error error;
+
+        gnarl::Value boolean(nullptr, true);
+        bool parsed_boolean = false;
+        ASSERT(gnarl::parse_optional(&parsed_boolean, &boolean, gnarl::Span(), &error, &scope));
+        ASSERT(parsed_boolean);
+
+        std::vector<gnarl::Value> dep_values;
+        dep_values.push_back(gnarl::make_string(file, ":dep", 1));
+        scope.set_value("deps", gnarl::make_list(std::move(dep_values), file));
+        bool default_boolean = true;
+        ASSERT(gnarl::parse_optional(&default_boolean, nullptr, gnarl::Span(), &error, &scope));
+        ASSERT(default_boolean);
+
+        gnarl::CommonDeps deps;
+        ASSERT(gnarl::parse_from_scope(&deps, &scope, gnarl::Span(), &error));
+        ASSERT_EQ(deps.deps.size(), 1u);
+        ASSERT_EQ(deps.deps[0].label().target_root().string(), "//dispatch");
+
+        gnarl::Value wrong_type = gnarl::make_string(file, "not bool", 2);
+        ASSERT(!gnarl::parse_optional(&parsed_boolean, &wrong_type, gnarl::Span(), &error, &scope));
+        ASSERT(error.has_error());
+        ASSERT_EQ(error.position().lineno(), 2u);
+    }
+    gnarl::Workspace::destroy(workspace);
+    return true;
+}
+
+TEST(LabelDeclarationContextAndIdentity) {
+    gnarl::Workspace* workspace = gnarl::Workspace::create({
+        .source_dir = std::filesystem::current_path().string(),
+    });
+    {
+        gnarl::Workspace::Context context(workspace);
+        gnarl::SourceFile first_file(
+            gnarl::SourceFile::BuildRoot,
+            gnarl::Path("//first/BUILD.gn"),
+            ":local\nsub/../nested:target\n//shared:target\n");
+        gnarl::SourceFile second_file(
+            gnarl::SourceFile::BuildRoot,
+            gnarl::Path("//second/BUILD.gn"),
+            ":local\n");
+        gnarl::Scope first_scope(workspace->globals(), first_file, nullptr);
+        gnarl::Scope second_scope(workspace->globals(), second_file, nullptr);
+        gnarl::Error error;
+
+        gnarl::LabelPointer<gnarl::TargetNode> local;
+        gnarl::Value local_value = gnarl::make_string(first_file, ":local", 1);
+        ASSERT(gnarl::parse_optional(
+            &local, &local_value, gnarl::Span(), &error, &first_scope));
+        ASSERT(local.label().is_local());
+        ASSERT_EQ(local.label().target_root().string(), "//first");
+
+        gnarl::LabelPointer<gnarl::TargetNode> relative;
+        gnarl::Value relative_value = gnarl::make_string(first_file, "sub/../nested:target", 2);
+        ASSERT(gnarl::parse_optional(
+            &relative, &relative_value, gnarl::Span(), &error, &first_scope));
+        ASSERT(!relative.label().is_local());
+        ASSERT_EQ(relative.label().target_root().string(), "//first/nested");
+
+        gnarl::LabelPointer<gnarl::TargetNode> absolute;
+        gnarl::Value absolute_value = gnarl::make_string(first_file, "//shared:target", 3);
+        ASSERT(gnarl::parse_optional(
+            &absolute, &absolute_value, gnarl::Span(), &error, &first_scope));
+        ASSERT_EQ(absolute.label().target_root().string(), "//shared");
+
+        gnarl::LabelPointer<gnarl::TargetNode> other_local;
+        gnarl::Value other_value = gnarl::make_string(second_file, ":local", 1);
+        ASSERT(gnarl::parse_optional(
+            &other_local, &other_value, gnarl::Span(), &error, &second_scope));
+        ASSERT(!local.label().same_identity(other_local.label()));
+
+        std::vector<gnarl::Value> nested_values;
+        nested_values.push_back(gnarl::make_string(first_file, "sibling:target", 2));
+        gnarl::Value nested_list = gnarl::make_list(std::move(nested_values), first_file);
+        std::vector<gnarl::LabelPointer<gnarl::TargetNode>> nested_labels;
+        ASSERT(gnarl::parse_optional(
+            &nested_labels, &nested_list, gnarl::Span(), &error, &first_scope));
+        ASSERT_EQ(nested_labels.size(), 1u);
+        ASSERT_EQ(nested_labels[0].label().target_root().string(), "//first/sibling");
+    }
+    gnarl::Workspace::destroy(workspace);
+    return true;
+}
+
+TEST(UniqueLabelListOrderAndDuplicateDiagnostics) {
+    gnarl::Workspace* workspace = gnarl::Workspace::create({
+        .source_dir = std::filesystem::current_path().string(),
+    });
+    {
+        gnarl::Workspace::Context context(workspace);
+        gnarl::SourceFile file(
+            gnarl::SourceFile::BuildRoot,
+            gnarl::Path("//lists/BUILD.gn"),
+            "first\nsecond\n");
+        gnarl::Scope scope(workspace->globals(), file, nullptr);
+
+        std::vector<gnarl::Value> ordered_values;
+        ordered_values.push_back(gnarl::make_string(file, ":second", 1));
+        ordered_values.push_back(gnarl::make_string(file, ":first", 2));
+        gnarl::Value ordered = gnarl::make_list(std::move(ordered_values), file);
+        gnarl::UniqueLabelList<gnarl::ConfigNode> parsed;
+        gnarl::Error error;
+        ASSERT(gnarl::parse_optional(&parsed, &ordered, gnarl::Span(), &error, &scope));
+        ASSERT_EQ(parsed.size(), 2u);
+        ASSERT_EQ(parsed[0].label().name(), "second");
+        ASSERT_EQ(parsed[1].label().name(), "first");
+
+        std::vector<gnarl::Value> duplicate_values;
+        duplicate_values.push_back(gnarl::make_string(file, "//a/../common:cfg", 1));
+        duplicate_values.push_back(gnarl::make_string(file, "//common:cfg", 2));
+        gnarl::Value duplicate = gnarl::make_list(std::move(duplicate_values), file);
+        gnarl::UniqueLabelList<gnarl::ConfigNode> rejected;
+        ASSERT(!gnarl::parse_optional(&rejected, &duplicate, gnarl::Span(), &error, &scope));
+        ASSERT(error.has_error());
+        ASSERT_EQ(error.position().file(), &file);
+        ASSERT_EQ(error.position().lineno(), 2u);
+        ASSERT_EQ(error.message(), "Duplicate label '//common:cfg'");
+        ASSERT(rejected.empty());
+
+        error = gnarl::Error();
+        std::vector<gnarl::Value> local_duplicate_values;
+        local_duplicate_values.push_back(gnarl::make_string(file, ":same", 1));
+        local_duplicate_values.push_back(gnarl::make_string(file, "//lists:same", 2));
+        gnarl::Value local_duplicate = gnarl::make_list(
+            std::move(local_duplicate_values), file);
+        ASSERT(!gnarl::parse_optional(
+            &rejected, &local_duplicate, gnarl::Span(), &error, &scope));
+        ASSERT(error.has_error());
+        ASSERT_EQ(error.position().lineno(), 2u);
+    }
+    gnarl::Workspace::destroy(workspace);
+    return true;
+}

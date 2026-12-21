@@ -48,8 +48,9 @@ test_executable(
     sources = [
         'modules/basic/test_main.cc',
         'tests/basic_tests.cc',
+        'tests/gnarl_conversion_tests.cc',
         'modules/basic/getopts_tests.cc',
     ],
-    deps = [ ':basic' ],
+    deps = [ ':basic', ':gnarl_lib' ],
 )
 
