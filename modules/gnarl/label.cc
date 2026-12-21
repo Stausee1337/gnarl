@@ -7,10 +7,10 @@
 namespace gnarl {
 
 Path Label::declaration_root(const Scope& scope) {
-    if (BuildRoot* build_root = scope.get_build_root())
-        return resolve_unique(build_root->path(), "");
+    BuildRoot* build_root = scope.get_build_root();
+    DCHECK(build_root);
 
-    return resolve_unique(scope.file().path().parent(), "");
+    return resolve_unique(build_root->path(), "");
 }
 
 std::optional<Label> Label::parse(

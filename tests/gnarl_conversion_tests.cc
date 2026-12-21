@@ -52,7 +52,8 @@ TEST(ConversionParserDispatch) {
             gnarl::SourceFile::BuildRoot,
             gnarl::Path("//dispatch/BUILD.gn"),
             "true\nnot a bool\n");
-        gnarl::Scope scope(workspace->globals(), file, nullptr);
+        gnarl::BuildRoot root(gnarl::Path("//dispatch"), {});
+        gnarl::Scope scope(workspace->globals(), file, &root);
         gnarl::Error error;
 
         gnarl::Value boolean(nullptr, true);
@@ -95,8 +96,10 @@ TEST(LabelDeclarationContextAndIdentity) {
             gnarl::SourceFile::BuildRoot,
             gnarl::Path("//second/BUILD.gn"),
             ":local\n");
-        gnarl::Scope first_scope(workspace->globals(), first_file, nullptr);
-        gnarl::Scope second_scope(workspace->globals(), second_file, nullptr);
+        gnarl::BuildRoot first_root(gnarl::Path("//first"), {});
+        gnarl::BuildRoot second_root(gnarl::Path("//second"), {});
+        gnarl::Scope first_scope(workspace->globals(), first_file, &first_root);
+        gnarl::Scope second_scope(workspace->globals(), second_file, &second_root);
         gnarl::Error error;
 
         gnarl::LabelPointer<gnarl::TargetNode> local;
@@ -321,7 +324,8 @@ TEST(UniqueLabelListOrderAndDuplicateDiagnostics) {
             gnarl::SourceFile::BuildRoot,
             gnarl::Path("//lists/BUILD.gn"),
             "first\nsecond\n");
-        gnarl::Scope scope(workspace->globals(), file, nullptr);
+        gnarl::BuildRoot root(gnarl::Path("//lists"), {});
+        gnarl::Scope scope(workspace->globals(), file, &root);
 
         std::vector<gnarl::Value> ordered_values;
         ordered_values.push_back(gnarl::make_string(file, ":second", 1));

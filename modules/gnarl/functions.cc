@@ -443,10 +443,19 @@ Value builtin_get_label_info(Scope* scope, Error* error, const Span& call_span, 
         return Value();
     const std::string& what = what_value.as_string();
 
+    std::optional<Path> declaration_root = Label::declaration_root(*scope);
+    if (!declaration_root) {
+        *error = Error(
+            label_value.origin() ? *label_value.origin() : call_span,
+            "Label declaration outside a build root",
+            "Labels can only be declared while evaluating a BUILD.gn file");
+        return Value();
+    }
+
     std::optional<Label> label = Label::parse(
         label_string,
         label_value.origin() ? *label_value.origin() : call_span,
-        Label::declaration_root(*scope),
+        *declaration_root,
         error
     );
     if (error->has_error())

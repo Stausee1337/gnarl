@@ -16,8 +16,6 @@ class Label final {
 public:
     Label() = default;
 
-    // Labels are interpreted relative to the active build-root scope. A standalone scope
-    // without a BuildRoot falls back to its source file directory.
     static Path declaration_root(const Scope& scope);
     static std::optional<Label> parse(
         std::string_view path,

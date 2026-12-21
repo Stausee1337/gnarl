@@ -11,7 +11,6 @@
 #include "basic/assertions.h"
 #include "gnarl/lexer.h"
 #include "gnarl/nodes.h"
-#include "gnarl/path_io.h"
 
 namespace gnarl {
 
