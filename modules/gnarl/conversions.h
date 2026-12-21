@@ -1,6 +1,7 @@
 #ifndef GNARL_CONVERSIONS_H_
 #define GNARL_CONVERSIONS_H_
 
+#include <concepts>
 #include <string>
 #include <vector>
 
@@ -21,125 +22,201 @@ struct GeneralVars;
 struct GeneratedFileVars;
 struct GroupVars;
 
-template <typename T>
-struct ValueParsingTraits;
+namespace conversion {
 
 template <typename T>
-struct ScopeParsingTraits;
+struct Parser;
 
 template <typename T>
-bool parse_optional(T* out, const Value* value, Span origin, Error* error) {
-    if (value == nullptr)
-        return true;
-    *out = ValueParsingTraits<T>::parse(*value, origin, error);
-    return !error->has_error();
-}
+concept ValueParseable = requires(T* out, const Value* value, Scope* context, Span span, Error* error) {
+    { Parser<T>::parse(out, value, context, span, error) } -> std::same_as<bool>;
+};
 
 template <typename T>
-bool parse_from_scope(T* out, Scope* scope, Span origin, Error* error) {
-    *out = ScopeParsingTraits<T>::parse(scope, origin, error);
-    return !error->has_error();
-}
+concept ScopeParseable = requires(T* out, Scope* scope, Span span, Error* error) {
+    { Parser<T>::parse(out, scope, span, error) } -> std::same_as<bool>;
+};
+
+template <typename T>
+    requires ValueParseable<T> && (!Parser<T>::needs_context)
+bool parse_optional(T* out, const Value* value, Span origin, Error* error);
+
+template <typename T>
+    requires ValueParseable<T>
+bool parse_optional(T* out, const Value* value, Span origin, Error* error, Scope* context);
 
 template <>
-struct ValueParsingTraits<bool> {
-    static bool parse(Value value, Span, Error* error) {
-        if (!value.typeck(Value::Kind::Boolean, error))
+struct Parser<bool> {
+    static constexpr bool needs_context = false;
+
+    static bool parse(bool* out, const Value* value, Scope*, Span, Error* error) {
+        if (!value->typeck(Value::Kind::Boolean, error))
             return false;
-        return value.as_boolean();
+        *out = value->as_boolean();
+        return true;
     }
 };
 
 template <>
-struct ValueParsingTraits<std::string> {
-    static std::string parse(Value value, Span, Error* error) {
-        if (!value.typeck(Value::Kind::String, error))
-            return {};
-        return value.as_string();
+struct Parser<std::string> {
+    static constexpr bool needs_context = false;
+
+    static bool parse(std::string* out, const Value* value, Scope*, Span, Error* error) {
+        if (!value->typeck(Value::Kind::String, error))
+            return false;
+        *out = value->as_string();
+        return true;
     }
 };
 
 template <typename T>
-struct ValueParsingTraits<LabelPointer<T>> {
-    static LabelPointer<T> parse(Value value, Span call_span, Error* error) {
-        if (!value.typeck(Value::Kind::String, error))
-            return {};
-        const std::string& name = value.as_string();
+struct Parser<LabelPointer<T>> {
+    static constexpr bool needs_context = true;
 
+    static bool parse(
+        LabelPointer<T>* out,
+        const Value* value,
+        Scope* context,
+        Span call_span,
+        Error* error) {
+        if (!value->typeck(Value::Kind::String, error))
+            return false;
+
+        Span label_span = value->origin() ? *value->origin() : call_span;
+        Path declaring_root = Label::declaration_root(*context);
         std::optional<Label> label = Label::parse(
-            name,
-            value.origin() ? *value.origin() : call_span,
-            error
-        );
-        if (error->has_error())
-            return {};
+            value->as_string(), label_span, declaring_root, error);
+        if (!label)
+            return false;
 
-        return LabelPointer<T>(*label);
+        *out = LabelPointer<T>(std::move(*label));
+        return true;
     }
 };
 
 template <typename T>
-struct ValueParsingTraits<std::vector<T>> {
-    static std::vector<T> parse(Value value, Span origin, Error* error) {
+struct Parser<std::vector<T>> {
+    static constexpr bool needs_context = Parser<T>::needs_context;
+
+    static bool parse(
+        std::vector<T>* out,
+        const Value* value,
+        Scope* context,
+        Span origin,
+        Error* error) requires ValueParseable<T> {
+        if (!value->typeck(Value::Kind::List, error))
+            return false;
+
         std::vector<T> result;
-
-        if (!value.typeck(Value::Kind::List, error))
-            return result;
-
-        for (const auto& item : value.as_list()) {
-            result.push_back(ValueParsingTraits<T>::parse(item, origin, error));
-            if (error->has_error())
-                return {};
+        result.reserve(value->as_list().size());
+        for (const Value& item : value->as_list()) {
+            T parsed{};
+            if (!parse_optional(&parsed, &item, origin, error, context))
+                return false;
+            result.push_back(std::move(parsed));
         }
+        *out = std::move(result);
+        return true;
+    }
+};
 
-        return result;
+template <typename T>
+struct Parser<UniqueLabelList<T>> {
+    static constexpr bool needs_context = true;
+
+    static bool parse(
+        UniqueLabelList<T>* out,
+        const Value* value,
+        Scope* context,
+        Span origin,
+        Error* error) requires ValueParseable<LabelPointer<T>> {
+        if (!value->typeck(Value::Kind::List, error))
+            return false;
+
+        UniqueLabelList<T> result;
+        for (const Value& item : value->as_list()) {
+            LabelPointer<T> parsed;
+            if (!parse_optional(&parsed, &item, origin, error, context))
+                return false;
+            if (result.contains(parsed.label())) {
+                *error = Error(
+                    parsed.label().span(),
+                    "Duplicate label '" + parsed.label().spelling() + "'",
+                    "Labels in this list must have unique canonical identities");
+                return false;
+            }
+            result.push_back(std::move(parsed));
+        }
+        *out = std::move(result);
+        return true;
     }
 };
 
 template <>
-struct ScopeParsingTraits<ActionVars> {
-    static ActionVars parse(Scope*, Span, Error*);
+struct Parser<ActionVars> {
+    static bool parse(ActionVars*, Scope*, Span, Error*);
+};
+template <>
+struct Parser<BinaryVars> {
+    static bool parse(BinaryVars*, Scope*, Span, Error*);
+};
+template <>
+struct Parser<CommonDeps> {
+    static bool parse(CommonDeps*, Scope*, Span, Error*);
+};
+template <>
+struct Parser<CommonFlags> {
+    static bool parse(CommonFlags*, Scope*, Span, Error*);
+};
+template <>
+struct Parser<CopyVars> {
+    static bool parse(CopyVars*, Scope*, Span, Error*);
+};
+template <>
+struct Parser<DependentConfigs> {
+    static bool parse(DependentConfigs*, Scope*, Span, Error*);
+};
+template <>
+struct Parser<GeneralVars> {
+    static bool parse(GeneralVars*, Scope*, Span, Error*);
+};
+template <>
+struct Parser<GeneratedFileVars> {
+    static bool parse(GeneratedFileVars*, Scope*, Span, Error*);
+};
+template <>
+struct Parser<GroupVars> {
+    static bool parse(GroupVars*, Scope*, Span, Error*);
 };
 
-template <>
-struct ScopeParsingTraits<BinaryVars> {
-    static BinaryVars parse(Scope*, Span, Error*);
-};
+template <typename T>
+    requires ValueParseable<T> && (!Parser<T>::needs_context)
+bool parse_optional(T* out, const Value* value, Span origin, Error* error) {
+    if (!value)
+        return true;
+    *out = T{};
+    return Parser<T>::parse(out, value, nullptr, origin, error);
+}
 
-template <>
-struct ScopeParsingTraits<CommonDeps> {
-    static CommonDeps parse(Scope*, Span, Error*);
-};
+template <typename T>
+    requires ValueParseable<T>
+bool parse_optional(T* out, const Value* value, Span origin, Error* error, Scope* context) {
+    if (!value)
+        return true;
+    *out = T{};
+    return Parser<T>::parse(out, value, context, origin, error);
+}
 
-template <>
-struct ScopeParsingTraits<CommonFlags> {
-    static CommonFlags parse(Scope*, Span, Error*);
-};
+template <typename T>
+    requires ScopeParseable<T>
+bool parse_from_scope(T* out, Scope* scope, Span origin, Error* error) {
+    return Parser<T>::parse(out, scope, origin, error);
+}
 
-template <>
-struct ScopeParsingTraits<CopyVars> {
-    static CopyVars parse(Scope*, Span, Error*);
-};
+}
 
-template <>
-struct ScopeParsingTraits<DependentConfigs> {
-    static DependentConfigs parse(Scope*, Span, Error*);
-};
-
-template <>
-struct ScopeParsingTraits<GeneralVars> {
-    static GeneralVars parse(Scope*, Span, Error*);
-};
-
-template <>
-struct ScopeParsingTraits<GeneratedFileVars> {
-    static GeneratedFileVars parse(Scope*, Span, Error*);
-};
-
-template <>
-struct ScopeParsingTraits<GroupVars> {
-    static GroupVars parse(Scope*, Span, Error*);
-};
+using conversion::parse_from_scope;
+using conversion::parse_optional;
 
 }
 

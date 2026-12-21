@@ -56,21 +56,21 @@ struct CommonFlags final {
 
 struct CommonDeps final {
     std::vector<std::string> assert_no_deps;
-    std::vector<LabelPointer<TargetNode>> data_deps;
-    std::vector<LabelPointer<TargetNode>> deps;
-    std::vector<LabelPointer<TargetNode>> public_deps;
+    UniqueLabelList<TargetNode> data_deps;
+    UniqueLabelList<TargetNode> deps;
+    UniqueLabelList<TargetNode> public_deps;
     std::vector<std::string> runtime_deps;
     std::string write_runtime_deps;
 };
 
 struct DependentConfigs final {
-    std::vector<LabelPointer<ConfigNode>> all_dependent_configs;
-    std::vector<LabelPointer<ConfigNode>> public_configs;
+    UniqueLabelList<ConfigNode> all_dependent_configs;
+    UniqueLabelList<ConfigNode> public_configs;
 };
 
 struct GeneralVars final {
     bool check_includes = false;
-    std::vector<LabelPointer<ConfigNode>> configs;
+    UniqueLabelList<ConfigNode> configs;
     std::vector<std::string> data;
     std::vector<std::string> friend_;
     std::vector<std::string> inputs;
@@ -115,23 +115,13 @@ struct GeneratedFileVars final {
     std::string output_conversion;
     std::vector<std::string> outputs;
     bool collect_validations_metadata = false;
-    std::vector<LabelPointer<TargetNode>> walk_deps;
+    UniqueLabelList<TargetNode> walk_deps;
     std::vector<std::string> dep_keys;
 };
 
 struct GroupVars final {
     std::vector<std::string> public_inputs;
 };
-
-ActionVars parse_action_vars(Scope* scope, Span origin, Error* error);
-BinaryVars parse_binary_vars(Scope* scope, Span origin, Error* error);
-CommonDeps parse_common_deps(Scope* scope, Span origin, Error* error);
-CommonFlags parse_common_flags(Scope* scope, Span origin, Error* error);
-CopyVars parse_copy_vars(Scope* scope, Span origin, Error* error);
-DependentConfigs parse_dependent_configs(Scope* scope, Span origin, Error* error);
-GeneralVars parse_general_vars(Scope* scope, Span origin, Error* error);
-GeneratedFileVars parse_generated_file_vars(Scope* scope, Span origin, Error* error);
-GroupVars parse_group_vars(Scope* scope, Span origin, Error* error);
 
 class ConfigNode final : public DependencyNode {
 public:
@@ -144,8 +134,8 @@ public:
     const CommonFlags& flags() const { return m_flags; }
     CommonFlags& flags() { return m_flags; }
 
-    const std::vector<LabelPointer<ConfigNode>>& configs() const { return m_configs; }
-    std::vector<LabelPointer<ConfigNode>>& configs() { return m_configs; }
+    const UniqueLabelList<ConfigNode>& configs() const { return m_configs; }
+    UniqueLabelList<ConfigNode>& configs() { return m_configs; }
 
     const std::vector<std::string>& visibility() const { return m_visibility; }
     std::vector<std::string>& visibility() { return m_visibility; }
@@ -158,7 +148,7 @@ private:
         Error* error);
 
     CommonFlags m_flags;
-    std::vector<LabelPointer<ConfigNode>> m_configs;
+    UniqueLabelList<ConfigNode> m_configs;
     std::vector<std::string> m_visibility;
 };
 

@@ -25,9 +25,9 @@ private:
 
 
     template<typename T>
-    bool resolve_pointer(LabelPointer<T>& pointer, BuildRoot* current_root, Error* error);
-    bool resolve_config(ConfigNode* node, BuildRoot* current_root, Error* error);
-    bool resolve_target(TargetNode* node, BuildRoot* current_root, Error* error);
+    bool resolve_pointer(LabelPointer<T>& pointer, Error* error);
+    bool resolve_config(ConfigNode* node, Error* error);
+    bool resolve_target(TargetNode* node, Error* error);
 
     std::unique_ptr<SourceFile> m_dotfile_file;
     std::unique_ptr<BaseNode> m_dotfile_body;

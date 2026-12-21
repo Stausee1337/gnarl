@@ -444,22 +444,20 @@ Value builtin_get_label_info(Scope* scope, Error* error, const Span& call_span, 
     std::optional<Label> label = Label::parse(
         label_string,
         label_value.origin() ? *label_value.origin() : call_span,
+        Label::declaration_root(*scope),
         error
     );
     if (error->has_error())
         return Value();
 
-    Path current_path(scope->file().path().parent());
-    Path target_path = label->is_local()
-        ? current_path
-        : resolve_unique(label->path(), current_path);
+    const Path& target_path = label->target_root();
 
     if (what == "name") {
         return Value(nullptr, std::string(label->name()));
     } else if (what == "dir") {
         return Value(nullptr, std::string(target_path.string()));
     } else if (what == "label_no_toolchain") {
-        std::string label_str = "//" + std::string(target_path.string()) + ":" + std::string(label->name());
+        std::string label_str = std::string(target_path.string()) + ":" + std::string(label->name());
         return Value(nullptr, std::move(label_str));
     } else {
         Span span = what_value.origin() ? *what_value.origin() : call_span;

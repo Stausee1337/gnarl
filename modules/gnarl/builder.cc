@@ -37,7 +37,7 @@ std::optional<Builder> Builder::initialize(Error* error) {
 
 
 template<typename T>
-bool Builder::resolve_pointer(LabelPointer<T>& pointer, BuildRoot* current_root, Error* error) {
+bool Builder::resolve_pointer(LabelPointer<T>& pointer, Error* error) {
     Workspace* workspace = Workspace::current();
     using Node = std::remove_pointer_t<decltype(pointer.ptr())>;
 
@@ -45,23 +45,12 @@ bool Builder::resolve_pointer(LabelPointer<T>& pointer, BuildRoot* current_root,
         return true;
 
     const Label& label = pointer.label();
-    Path current_path(current_root->owned_scope().file().path().parent());
-    Path target_path = label.is_local()
-        ? current_path
-        : resolve_unique(label.path(), current_path);
-
-    BuildRoot* target_root = current_root;
-    if (!label.is_local()) {
-        target_root = workspace->get_or_load_build_root(target_path, label.span(), error);
-        if (target_root == nullptr)
-            return false;
-
-        if (error->has_error())
-            return false;
-
-        if (m_resolved_roots.insert(target_root).second)
-            m_pending.push_back(target_root);
-    }
+    BuildRoot* target_root = workspace->get_or_load_build_root(
+        label.target_root(), label.span(), error);
+    if (target_root == nullptr || error->has_error())
+        return false;
+    if (m_resolved_roots.insert(target_root).second)
+        m_pending.push_back(target_root);
 
     DependencyNode* dependency = target_root->get_node(label.name());
     if (dependency == nullptr) {
@@ -83,18 +72,18 @@ bool Builder::resolve_pointer(LabelPointer<T>& pointer, BuildRoot* current_root,
     return true;
 }
 
-bool Builder::resolve_config(ConfigNode* node, BuildRoot* current_root, Error* error) {
+bool Builder::resolve_config(ConfigNode* node, Error* error) {
     for (auto& pointer : node->configs()) {
-        if (!resolve_pointer(pointer, current_root, error))
+        if (!resolve_pointer(pointer, error))
             return false;
     }
     return true;
 }
 
-bool Builder::resolve_target(TargetNode* node, BuildRoot* current_root, Error* error) {
+bool Builder::resolve_target(TargetNode* node, Error* error) {
     auto resolve_target_pointers = [&](auto& pointers) {
         for (auto& pointer : pointers) {
-            if (!resolve_pointer(pointer, current_root, error))
+            if (!resolve_pointer(pointer, error))
                 return false;
         }
         return true;
@@ -131,10 +120,10 @@ void Builder::resolve_node_tree(PathView root, Error* error) {
             ConfigNode* config_node = node->as_config_node();
             TargetNode* target_node = node->as_target_node();
             if (config_node) {
-                if (!resolve_config(node->as_config_node(), current_root, error))
+                if (!resolve_config(node->as_config_node(), error))
                     return;
             } else if (target_node) {
-                if (!resolve_target(target_node, current_root, error))
+                if (!resolve_target(target_node, error))
                     return;
             } else {
                 DCHECK(false);
