@@ -1,0 +1,50 @@
+# Task 7: Write deterministic Ninja files and safe tool commands
+
+## Objective
+
+Generate valid, deterministic Ninja manifests and commands from the analyzed targets, with explicit tool configuration and correct escaping.
+
+## Scope
+
+- Implement root build file and any approved per-target fragments.
+- Emit compile/archive/link edges from target mapping, effective flags, and link plans.
+- Define centralized compiler, archiver, and linker configuration.
+- Correctly escape Ninja syntax and shell command arguments as separate layers.
+
+## Dependencies
+
+- Task 1: Decide the Ninja-output MVP contract.
+- Task 2: Define the CLI and output-root contract.
+- Task 3: Preserve target identity and map artifact paths.
+- Task 5: Compute effective configurations and compile flags.
+- Task 6: Plan typed link and runtime dependency closure.
+
+## Concrete files/components
+
+- New Ninja writer and tool-configuration components; add their sources to `Buildfile`.
+- `modules/basic/format.h` and `modules/basic/format.cc` only if existing formatting primitives prove insufficient.
+- `modules/gnarl/gnarl.cc` to invoke generation after graph analysis.
+- Task 2 output paths, Task 3 artifact paths, Task 5 flags, Task 6 link plans.
+
+## Implementation notes
+
+- Ninja path escaping and shell quoting solve different problems. Escape manifest paths/variables according to Ninja syntax, then quote each command argument for the shell; do not apply one generic “escape” function to both.
+- Avoid shell concatenation of untrusted or path-containing values. Build argv-like argument lists and serialize them using a tested quoting routine appropriate to the selected shell/tool model.
+- Put tool defaults in one configuration structure, as the original design suggests, but make compiler/linker choices explicit and replaceable. Do not invent a dynamic toolchain system unless Task 1 includes one.
+- Emit deterministic rule/edge ordering and stable formatting. Ensure multi-line commands and `$` are handled correctly.
+- Per-target Ninja files beside outputs were proposed without defining include relationships or metadata ownership. Use only the topology approved in Task 1; ensure the root manifest includes every fragment using valid relative paths.
+- Escape all path/value contexts, including source, output, depfile, include, and response-file content. Reject unsupported values rather than emitting malformed commands.
+- Rebase path is currently implemented in `functions.cc` as `builtin_rebase_path` and will need to be factored out into `path_io.cc`/`path_io.h` for rebase functionality to be avialable for the whole project.
+- The shell platform is the POSIX default sh/bash.
+- Response files are not a consideration in this early implementation.
+- Use depfiles for `cc` and `cxx` rules.
+- Validation preceeds the output generation step. There should be no soft (expectable errors) during generation, to avoid writing only partial output.
+
+## Acceptance criteria
+
+- Generated manifests parse with Ninja and successfully describe all supported targets in the contract.
+- A deterministic writer test verifies stable output and covers spaces, `$`, `:`, `#`, and other relevant path/shell metacharacters.
+- Compile, archive, and link commands use the configured tools and correct typed inputs.
+- Output file topology matches the approved contract and does not place metadata in artifact directories accidentally.
+- Unsupported tool/target/source combinations fail before publishing a successful manifest.
+
