@@ -25,6 +25,7 @@ static_library(
         'modules/gnarl/nodes.cc',
         'modules/gnarl/builder.cc',
         'modules/gnarl/build_nodes.cc',
+        'modules/gnarl/conversions.cc',
         'modules/gnarl/build_root.cc',
         'modules/gnarl/value.cc',
         'modules/gnarl/scope.cc',
