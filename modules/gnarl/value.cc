@@ -87,6 +87,15 @@ void Value::dispose() {
     m_kind = Kind::None;
 }
 
+void Value::inherit_declaration_root(const Path& root) {
+    if (!m_declaration_root)
+        m_declaration_root = root;
+    if (m_kind == Kind::List) {
+        for (Value& item : m_list)
+            item.inherit_declaration_root(*m_declaration_root);
+    }
+}
+
 Value& Value::copy(const Value& other) {
     switch (other.m_kind) {
         case Kind::None:
@@ -109,6 +118,7 @@ Value& Value::copy(const Value& other) {
     }
     m_kind = other.m_kind;
     m_origin = other.m_origin;
+    m_declaration_root = other.m_declaration_root;
     return *this;
 }
 
@@ -137,6 +147,8 @@ Value& Value::move(Value&& other) {
     other.m_kind = Value::Kind::None;
     m_origin = other.m_origin;
     other.m_origin = std::nullopt;
+    m_declaration_root = std::move(other.m_declaration_root);
+    other.m_declaration_root = std::nullopt;
     return *this;
 }
 

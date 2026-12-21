@@ -441,10 +441,13 @@ Value builtin_get_label_info(Scope* scope, Error* error, const Span& call_span, 
         return Value();
     const std::string& what = what_value.as_string();
 
+    Path declaration_root = label_value.declaration_root()
+        ? *label_value.declaration_root()
+        : Label::declaration_root(*scope);
     std::optional<Label> label = Label::parse(
         label_string,
         label_value.origin() ? *label_value.origin() : call_span,
-        Label::declaration_root(*scope),
+        declaration_root,
         error
     );
     if (error->has_error())

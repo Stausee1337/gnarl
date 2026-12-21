@@ -4,6 +4,7 @@
 
 #include "basic/test.h"
 #include "gnarl/build_nodes.h"
+#include "gnarl/build_root.h"
 #include "gnarl/conversions.h"
 #include "gnarl/error.h"
 #include "gnarl/label.h"
@@ -132,6 +133,62 @@ TEST(LabelDeclarationContextAndIdentity) {
             &nested_labels, &nested_list, gnarl::Span(), &error, &first_scope));
         ASSERT_EQ(nested_labels.size(), 1u);
         ASSERT_EQ(nested_labels[0].label().target_root().string(), "//first/sibling");
+    }
+    gnarl::Workspace::destroy(workspace);
+    return true;
+}
+
+TEST(MergedValuesKeepDeclaringRoots) {
+    gnarl::Workspace* workspace = gnarl::Workspace::create({
+        .source_dir = std::filesystem::current_path().string(),
+    });
+    {
+        gnarl::Workspace::Context context(workspace);
+        gnarl::SourceFile owner_file(
+            gnarl::SourceFile::BuildRoot,
+            gnarl::Path("//owner/BUILD.gn"),
+            ":owned\n");
+        gnarl::SourceFile receiving_file(
+            gnarl::SourceFile::BuildRoot,
+            gnarl::Path("//receiving/BUILD.gn"),
+            ":owned\n");
+        gnarl::SourceFile import_file(
+            gnarl::SourceFile::Import,
+            gnarl::Path("//import/build_defs.gn"),
+            ":imported\n");
+        gnarl::BuildRoot owner_root(gnarl::Path("//owner"), {});
+        gnarl::BuildRoot receiving_root(gnarl::Path("//receiving"), {});
+        gnarl::Scope owner_scope(workspace->globals(), owner_file, &owner_root);
+        gnarl::Scope receiving_scope(workspace->globals(), receiving_file, &receiving_root);
+        gnarl::Scope import_scope(workspace->globals(), import_file, nullptr);
+        std::vector<gnarl::Value> values;
+        values.push_back(gnarl::make_string(owner_file, ":owned", 1));
+        owner_scope.set_value("deps", gnarl::make_list(std::move(values), owner_file));
+        std::vector<gnarl::Value> imported_values;
+        imported_values.push_back(gnarl::make_string(import_file, ":imported", 1));
+        import_scope.set_value(
+            "data_deps", gnarl::make_list(std::move(imported_values), import_file));
+
+        gnarl::Error error;
+        owner_scope.merge_into(
+            receiving_scope,
+            {.mark_as_used = false, .skip_private_variables = false},
+            gnarl::Span(),
+            &error);
+        ASSERT(!error.has_error());
+        import_scope.merge_into(
+            receiving_scope,
+            {.mark_as_used = false, .skip_private_variables = false},
+            gnarl::Span(),
+            &error);
+        ASSERT(!error.has_error());
+
+        gnarl::CommonDeps deps;
+        ASSERT(gnarl::parse_from_scope(&deps, &receiving_scope, gnarl::Span(), &error));
+        ASSERT_EQ(deps.deps.size(), 1u);
+        ASSERT_EQ(deps.deps[0].label().target_root().string(), "//owner");
+        ASSERT_EQ(deps.data_deps.size(), 1u);
+        ASSERT_EQ(deps.data_deps[0].label().target_root().string(), "//import");
     }
     gnarl::Workspace::destroy(workspace);
     return true;

@@ -5,6 +5,7 @@
 #include "gnarl/error.h"
 #include "gnarl/template.h"
 #include "gnarl/build_nodes.h"
+#include "gnarl/build_root.h"
 
 namespace gnarl {
 
@@ -71,6 +72,9 @@ void Scope::mark_as_used(std::string_view name) const {
 }
 
 void Scope::set_value(std::string_view name, Value&& value) {
+    Path root = declaration_root();
+    if (root.size())
+        value.inherit_declaration_root(root);
     m_values[name] = ValueInfo { .value = value, .used = false };
 }
 
@@ -213,6 +217,16 @@ BuildRoot* Scope::get_build_root() const {
     if (base_scope())
         return base_scope()->get_build_root();
     return nullptr;
+}
+
+Path Scope::declaration_root() const {
+    if (BuildRoot* root = get_build_root())
+        return root->path();
+    if (m_file)
+        return Path(m_file->path().parent());
+    if (parent())
+        return parent()->declaration_root();
+    return Path();
 }
 
 const SourceFile& Scope::file() const {

@@ -83,7 +83,9 @@ struct Parser<LabelPointer<T>> {
             return false;
 
         Span label_span = value->origin() ? *value->origin() : call_span;
-        Path declaring_root = Label::declaration_root(*context);
+        Path declaring_root = value->declaration_root()
+            ? *value->declaration_root()
+            : Label::declaration_root(*context);
         std::optional<Label> label = Label::parse(
             value->as_string(), label_span, declaring_root, error);
         if (!label)
