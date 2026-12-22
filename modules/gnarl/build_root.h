@@ -16,15 +16,16 @@ public:
     using NodeMap = std::unordered_map<std::string, std::unique_ptr<DependencyNode>>;
 
     void add_node(std::unique_ptr<DependencyNode> node, Error* error) {
-        auto found = m_nodes.find(std::string(node->label()));
+        const std::string& name = node->label().name();
+        auto found = m_nodes.find(name);
         if (found != m_nodes.end()) {
             *error = Error(node->span(),
-                           "Duplicate node label '" + node->label() + "'",
-                           "The label '" + node->label() + "' is already defined in this build root. Node labels must be unique within a build root.");
+                           "Duplicate node label '" + name + "'",
+                           "The label '" + name + "' is already defined in this build root. Node labels must be unique within a build root.");
             return;
         }
 
-        m_nodes.emplace(node->label(), std::move(node));
+        m_nodes.emplace(name, std::move(node));
     }
 
     DependencyNode* get_node(std::string_view label) {

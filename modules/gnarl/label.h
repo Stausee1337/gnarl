@@ -17,6 +17,7 @@ public:
     Label() = default;
 
     static Path declaration_root(const Scope& scope);
+    static Label declaration(Path target_root, std::string name);
     static std::optional<Label> parse(
         std::string_view path,
         Span origin,
@@ -28,6 +29,9 @@ public:
     const std::string& name() const { return m_name; }
     const Path& target_root() const { return m_target_root; }
     const std::string& spelling() const { return m_spelling; }
+    std::string canonical() const {
+        return std::string(m_target_root.string()) + ":" + m_name;
+    }
 
     bool is_local() const { return m_is_local; }
 

@@ -29,7 +29,7 @@ const gnarl::MappedTargetOutputs* find_target_output(
     const gnarl::TargetOutputPlan& plan,
     std::string_view label) {
     for (const auto& target : plan.targets) {
-        if (target.target->identity().canonical_label == label)
+        if (target.target->label().canonical() == label)
             return &target;
     }
     return nullptr;
@@ -53,13 +53,15 @@ TEST(BuilderTargetIdentityOrderingAndOutputMapping) {
 
         const auto targets = builder->target_nodes();
         ASSERT_EQ(targets.size(), 4u);
-        ASSERT_EQ(targets[0]->identity().canonical_label, "//:app");
-        ASSERT_EQ(targets[1]->identity().canonical_label, "//:compile");
-        ASSERT_EQ(targets[2]->identity().canonical_label, "//:lib");
-        ASSERT_EQ(targets[3]->identity().canonical_label, "//sub:subbin");
+        ASSERT_EQ(targets[0]->label().canonical(), "//:app");
+        ASSERT_EQ(targets[1]->label().canonical(), "//:compile");
+        ASSERT_EQ(targets[2]->label().canonical(), "//:lib");
+        ASSERT_EQ(targets[3]->label().canonical(), "//sub:subbin");
+        ASSERT_EQ(targets[3]->label().target_root().string(), "//sub");
+        ASSERT_EQ(targets[3]->label().name(), "subbin");
         ASSERT_EQ(targets[0]->identity().toolchain, "mvp");
         ASSERT_EQ(builder->config_nodes().size(), 1u);
-        ASSERT_EQ(builder->config_nodes()[0]->identity().canonical_label, "//:cfg");
+        ASSERT_EQ(builder->config_nodes()[0]->label().canonical(), "//:cfg");
 
         const auto& config = builder->config_nodes()[0]->flags();
         ASSERT_EQ(
@@ -240,8 +242,8 @@ TEST(TargetOutputRejectsFileDirectoryPrefixConflicts) {
         builder->resolve_node_tree("//", &error);
         ASSERT(!error.has_error());
         ASSERT_EQ(builder->target_nodes().size(), 2u);
-        ASSERT_EQ(builder->target_nodes()[0]->identity().canonical_label, "//:foo");
-        ASSERT_EQ(builder->target_nodes()[1]->identity().canonical_label, "//foo:child");
+        ASSERT_EQ(builder->target_nodes()[0]->label().canonical(), "//:foo");
+        ASSERT_EQ(builder->target_nodes()[1]->label().canonical(), "//foo:child");
         ASSERT(!gnarl::map_target_outputs(*builder, &error).has_value());
         ASSERT(error.message().find("Generated file/directory path conflict") == 0);
     }
@@ -263,8 +265,8 @@ TEST(TargetOutputRejectsDuplicateObjectPathsAcrossRoots) {
         builder->resolve_node_tree("//", &error);
         ASSERT(!error.has_error());
         ASSERT_EQ(builder->target_nodes().size(), 2u);
-        ASSERT_EQ(builder->target_nodes()[0]->identity().canonical_label, "//:first");
-        ASSERT_EQ(builder->target_nodes()[1]->identity().canonical_label, "//sub:first");
+        ASSERT_EQ(builder->target_nodes()[0]->label().canonical(), "//:first");
+        ASSERT_EQ(builder->target_nodes()[1]->label().canonical(), "//sub:first");
         ASSERT(!gnarl::map_target_outputs(*builder, &error).has_value());
         ASSERT(error.has_error());
         ASSERT(error.message().find("Duplicate generated output") == 0);

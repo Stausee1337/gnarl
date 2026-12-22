@@ -208,18 +208,11 @@ std::optional<TargetOutputPlan> map_target_outputs(const Builder& builder, Error
         return std::nullopt;
 
     for (const TargetNode* target : builder.target_nodes()) {
-        const NodeIdentity& identity = target->identity();
-        std::string expected_label = std::string(identity.build_root.string())
-            + ":" + identity.name;
-        if (identity.build_root.string() == "//")
-            expected_label = "//:" + identity.name;
-        if (identity.toolchain != NodeIdentity::kMvpToolchain
-            || !valid_target_name(identity.name)
-            || identity.name != target->label()
-            || identity.canonical_label != expected_label) {
+        const Label& label = target->label();
+        if (target->identity().toolchain != NodeIdentity::kMvpToolchain
+            || !valid_target_name(label.name())) {
             *error = Error(
-                target->span(),
-                "Invalid target identity '" + identity.canonical_label + "'");
+                target->span(), "Invalid target identity '" + label.canonical() + "'");
             return std::nullopt;
         }
         if (!supported_target_kind(target->type())) {
@@ -229,15 +222,15 @@ std::optional<TargetOutputPlan> map_target_outputs(const Builder& builder, Error
 
         fs::path build_root;
         std::string root_error;
-        if (!build_root_relative_path(identity.build_root, &build_root, &root_error)) {
+        if (!build_root_relative_path(label.target_root(), &build_root, &root_error)) {
             *error = Error(target->span(), root_error);
             return std::nullopt;
         }
         MappedTargetOutputs mapped{
             .target = target,
-            .canonical_label = identity.canonical_label,
+            .canonical_label = label.canonical(),
             .fragment_path = generated_path(
-                root_out_dir, build_root / (identity.name + ".ninja")),
+                root_out_dir, build_root / (label.name() + ".ninja")),
             .compile_units = {},
             .object_paths = {},
             .artifact_path = std::nullopt,
@@ -268,8 +261,8 @@ std::optional<TargetOutputPlan> map_target_outputs(const Builder& builder, Error
                 return std::nullopt;
             }
 
-            const std::string object_name = identity.name + "."
-                + relative_source.stem().string() + ".o";
+            const std::string object_name = label.name() + "." + relative_source.stem().string()
+                + ".o";
             const fs::path object_relative = relative_source.parent_path() / object_name;
             const std::string object_path = generated_path(root_out_dir, object_relative);
             if (!add_generated_file(object_path, &generated_files, declared.span, error))
@@ -287,10 +280,11 @@ std::optional<TargetOutputPlan> map_target_outputs(const Builder& builder, Error
                 break;
             case TargetNode::StaticLibrary:
                 mapped.artifact_path = generated_path(
-                    root_out_dir, build_root / ("lib" + identity.name + ".a"));
+                    root_out_dir, build_root / ("lib" + label.name() + ".a"));
                 break;
             case TargetNode::Executable:
-                mapped.artifact_path = generated_path(root_out_dir, build_root / identity.name);
+                mapped.artifact_path = generated_path(
+                    root_out_dir, build_root / label.name());
                 break;
             default:
                 break;

@@ -7,6 +7,7 @@
 #include "gnarl/conversions.h"
 #include "gnarl/error.h"
 #include "gnarl/lexer.h"
+#include "gnarl/label.h"
 #include "gnarl/label_pointer.h"
 #include "gnarl/logical_path.h"
 #include "gnarl/scope.h"
@@ -19,10 +20,8 @@ class TargetNode;
 struct NodeIdentity final {
     static constexpr std::string_view kMvpToolchain = "mvp";
 
-    Path build_root;
-    std::string name;
+    Label label;
     std::string toolchain = std::string(kMvpToolchain);
-    std::string canonical_label;
 };
 
 struct DeclaredPath final {
@@ -42,25 +41,17 @@ public:
     virtual ConfigNode* as_config_node();
     virtual TargetNode* as_target_node();
 
-    const std::string& label() const { return m_label; }
+    const Label& label() const { return m_identity.label; }
     const NodeIdentity& identity() const { return m_identity; }
     const Span& span() const { return m_span; }
 
 protected:
-    DependencyNode(std::string label, Path build_root, Span span)
-        : m_label(std::move(label)),
+    DependencyNode(Label label, Span span)
+        : m_identity{.label = std::move(label)},
           m_span(span)
-    {
-        m_identity.build_root = std::move(build_root);
-        m_identity.name = m_label;
-        m_identity.canonical_label = std::string(m_identity.build_root.string())
-            + ":" + m_label;
-        if (m_identity.build_root.string() == "//")
-            m_identity.canonical_label = "//:" + m_label;
-    }
+    {}
 
 private:
-    std::string m_label;
     NodeIdentity m_identity;
     Span m_span;
 };
@@ -157,8 +148,8 @@ struct GroupVars final {
 
 class ConfigNode final : public DependencyNode {
 public:
-    ConfigNode(std::string label, Path build_root, Span span)
-        : DependencyNode(std::move(label), std::move(build_root), span)
+    ConfigNode(Label label, Span span)
+        : DependencyNode(std::move(label), span)
     {}
 
     ConfigNode* as_config_node() override;
@@ -204,8 +195,8 @@ public:
         StaticLibrary,
     };
 
-    TargetNode(Type type, std::string label, Path build_root, Span span)
-        : DependencyNode(std::move(label), std::move(build_root), span),
+    TargetNode(Type type, Label label, Span span)
+        : DependencyNode(std::move(label), span),
           m_type(type)
     {}
 

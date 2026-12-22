@@ -24,6 +24,8 @@ struct CompileSettings final {
 };
 
 struct EffectiveLinkSettings final {
+    // Borrowed from the Builder's Workspace; null for target-owned settings.
+    const ConfigNode* config = nullptr;
     std::string config_label;
     std::vector<std::string> ldflags;
     std::vector<std::string> lib_dirs;

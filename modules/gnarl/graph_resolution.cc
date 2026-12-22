@@ -79,11 +79,11 @@ private:
         for (size_t i = offset; i < path.size(); ++i) {
             if (i != offset)
                 message += " -> ";
-            message += entries[path[i]].target->identity().canonical_label;
+            message += entries[path[i]].target->label().canonical();
             if (i < path_edges.size())
                 spans.push_back(&path_edges[i]->span);
         }
-        message += " -> " + entries[destination].target->identity().canonical_label;
+        message += " -> " + entries[destination].target->label().canonical();
         spans.push_back(&closing_edge.span);
 
         *error = Error(
@@ -151,11 +151,11 @@ private:
         for (size_t i = offset; i < path.size(); ++i) {
             if (i != offset)
                 message += " -> ";
-            message += entries[path[i]].config->identity().canonical_label;
+            message += entries[path[i]].config->label().canonical();
             if (i < path_edges.size())
                 spans.push_back(&path_edges[i]->span);
         }
-        message += " -> " + entries[destination].config->identity().canonical_label;
+        message += " -> " + entries[destination].config->label().canonical();
         spans.push_back(&closing_edge.span);
 
         *error = Error(
@@ -256,8 +256,8 @@ bool ResolvedBuildGraph::validate_edges(Error* error) const {
                 *error = Error(
                     edge.span,
                     "Invalid " + std::string(edge_kind_name(edge.kind)) + " edge from '"
-                        + entry.target->identity().canonical_label + "' to '"
-                        + edge.target->identity().canonical_label + "'",
+                        + entry.target->label().canonical() + "' to '"
+                        + edge.target->label().canonical() + "'",
                     "deps and public_deps may reference only source_set or static_library targets");
                 return false;
             }

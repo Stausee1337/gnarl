@@ -59,7 +59,7 @@ std::vector<const TargetNode*> Builder::target_nodes() const {
         }
     }
     std::sort(targets.begin(), targets.end(), [](const auto* lhs, const auto* rhs) {
-        return lhs->identity().canonical_label < rhs->identity().canonical_label;
+        return lhs->label().canonical() < rhs->label().canonical();
     });
     return targets;
 }
@@ -75,7 +75,7 @@ std::vector<const ConfigNode*> Builder::config_nodes() const {
         }
     }
     std::sort(configs.begin(), configs.end(), [](const auto* lhs, const auto* rhs) {
-        return lhs->identity().canonical_label < rhs->identity().canonical_label;
+        return lhs->label().canonical() < rhs->label().canonical();
     });
     return configs;
 }

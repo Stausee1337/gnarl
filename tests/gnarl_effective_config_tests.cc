@@ -58,7 +58,7 @@ const gnarl::EffectiveTargetSettings* find_settings(
     if (!plan)
         return nullptr;
     for (const gnarl::EffectiveTargetSettings& settings : plan->targets()) {
-        if (settings.target->identity().canonical_label == canonical_label)
+        if (settings.target->label().canonical() == canonical_label)
             return &settings;
     }
     return nullptr;

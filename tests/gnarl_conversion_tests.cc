@@ -143,6 +143,59 @@ TEST(LabelDeclarationContextAndIdentity) {
     return true;
 }
 
+TEST(DeclarationNodesExposeCanonicalLabelIdentity) {
+    gnarl::Workspace* workspace = gnarl::Workspace::create({
+        .source_dir = std::filesystem::current_path().string(),
+    });
+    {
+        gnarl::Workspace::Context context(workspace);
+        gnarl::SourceFile file(
+            gnarl::SourceFile::BuildRoot,
+            gnarl::Path("//normalized/BUILD.gn"),
+            "group(\"shared\") {}\n"
+            "config(\"flags\") {}\n");
+        gnarl::BuildRoot root(gnarl::Path("//declarations/../normalized"), {});
+        gnarl::Scope scope(workspace->globals(), file, &root);
+        gnarl::Span target_span(
+            gnarl::Position(&file, 1, 1),
+            gnarl::Position(&file, 1, 21));
+        gnarl::Span config_span(
+            gnarl::Position(&file, 2, 1),
+            gnarl::Position(&file, 2, 20));
+        gnarl::Error error;
+
+        std::unique_ptr<gnarl::TargetNode> target = gnarl::parse_target_node(
+            gnarl::TargetNode::Group, "shared", &scope, target_span, &error);
+        ASSERT(target != nullptr);
+        ASSERT(!error.has_error());
+        ASSERT_EQ(target->label().canonical(), "//normalized:shared");
+        ASSERT_EQ(target->label().target_root().string(), "//normalized");
+        ASSERT_EQ(target->label().name(), "shared");
+        ASSERT(target->label().spelling().empty());
+        ASSERT(!target->label().is_local());
+        ASSERT(target->identity().label.same_identity(target->label()));
+        ASSERT_EQ(target->span().start().file(), &file);
+        ASSERT_EQ(target->span().start().lineno(), 1u);
+
+        std::unique_ptr<gnarl::ConfigNode> config = gnarl::parse_config_node(
+            "flags", &scope, config_span, &error);
+        ASSERT(config != nullptr);
+        ASSERT(!error.has_error());
+        ASSERT_EQ(config->label().canonical(), "//normalized:flags");
+        ASSERT(config->identity().label.same_identity(config->label()));
+        ASSERT_EQ(config->span().start().lineno(), 2u);
+
+        const gnarl::Label aliased =
+            gnarl::Label::declaration(gnarl::Path("//a/../shared"), "node");
+        const gnarl::Label canonical =
+            gnarl::Label::declaration(gnarl::Path("//shared"), "node");
+        ASSERT(aliased.same_identity(canonical));
+        ASSERT_EQ(aliased.canonical(), canonical.canonical());
+    }
+    gnarl::Workspace::destroy(workspace);
+    return true;
+}
+
 TEST(MergedValuesUseActiveBuildRootForLabels) {
     gnarl::Workspace* workspace = gnarl::Workspace::create({
         .source_dir = std::filesystem::current_path().string(),
@@ -342,14 +395,15 @@ TEST(UniqueLabelListOrderAndDuplicateDiagnostics) {
 
         std::vector<gnarl::Value> duplicate_values;
         duplicate_values.push_back(gnarl::make_string(file, "//a/../common:cfg", 1));
-        duplicate_values.push_back(gnarl::make_string(file, "//common:cfg", 2));
+        duplicate_values.push_back(gnarl::make_string(file, "//common/../common:cfg", 2));
         gnarl::Value duplicate = gnarl::make_list(std::move(duplicate_values), file);
         gnarl::UniqueLabelList<gnarl::ConfigNode> rejected;
         ASSERT(!gnarl::parse_optional(&rejected, &duplicate, gnarl::Span(), &error, &scope));
         ASSERT(error.has_error());
         ASSERT_EQ(error.position().file(), &file);
         ASSERT_EQ(error.position().lineno(), 2u);
-        ASSERT_EQ(error.message(), "Duplicate label '//common:cfg'");
+        ASSERT_EQ(error.message(), "Duplicate label '//common/../common:cfg'");
+        ASSERT_EQ(error.help(), "Labels in this list must have unique canonical identities");
         ASSERT(rejected.empty());
 
         error = gnarl::Error();
@@ -362,6 +416,50 @@ TEST(UniqueLabelListOrderAndDuplicateDiagnostics) {
             &rejected, &local_duplicate, gnarl::Span(), &error, &scope));
         ASSERT(error.has_error());
         ASSERT_EQ(error.position().lineno(), 2u);
+    }
+    gnarl::Workspace::destroy(workspace);
+    return true;
+}
+
+TEST(ReferenceLabelMetadataSurvivesIdentityResolution) {
+    gnarl::Workspace* workspace = gnarl::Workspace::create({
+        .source_dir = std::filesystem::current_path().string(),
+    });
+    {
+        gnarl::Workspace::Context context(workspace);
+        gnarl::SourceFile file(
+            gnarl::SourceFile::BuildRoot,
+            gnarl::Path("//consumer/BUILD.gn"),
+            "//alias/../root:target\n");
+        const gnarl::Span reference_span(
+            gnarl::Position(&file, 1, 1),
+            gnarl::Position(&file, 1, 23));
+        gnarl::Error error;
+        std::optional<gnarl::Label> alias = gnarl::Label::parse(
+            "//alias/../root:target", reference_span, "//consumer", &error);
+        ASSERT(alias.has_value());
+        ASSERT(!error.has_error());
+
+        std::optional<gnarl::Label> canonical = gnarl::Label::parse(
+            "//root:target", gnarl::Span(), "//consumer", &error);
+        ASSERT(canonical.has_value());
+        ASSERT(alias->same_identity(*canonical));
+        ASSERT_EQ(alias->canonical(), canonical->canonical());
+        ASSERT_EQ(alias->spelling(), "//alias/../root:target");
+        ASSERT_EQ(canonical->spelling(), "//root:target");
+        ASSERT_EQ(alias->span().start().file(), &file);
+        ASSERT_EQ(alias->span().start().lineno(), 1u);
+
+        gnarl::TargetNode declaration(
+            gnarl::TargetNode::Group,
+            gnarl::Label::declaration(gnarl::Path("//root"), "target"),
+            gnarl::Span());
+        gnarl::LabelPointer<gnarl::TargetNode> pointer(std::move(*alias));
+        pointer.initialize(&declaration);
+        ASSERT(pointer.label().same_identity(declaration.label()));
+        ASSERT_EQ(pointer.label().spelling(), "//alias/../root:target");
+        ASSERT_EQ(pointer.label().span().start().file(), &file);
+        ASSERT_EQ(pointer.label().span().start().lineno(), 1u);
     }
     gnarl::Workspace::destroy(workspace);
     return true;

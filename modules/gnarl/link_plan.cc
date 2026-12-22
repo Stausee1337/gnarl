@@ -32,26 +32,26 @@ std::optional<TypedDependencyPlan> create_typed_dependency_plan(
     }
 
     std::unordered_map<const TargetNode*, const ResolvedBuildGraph::TargetEntry*> entries;
-    std::unordered_map<std::string, const MappedTargetOutputs*> mapped_outputs;
+    std::unordered_map<const TargetNode*, const MappedTargetOutputs*> mapped_outputs;
     for (const ResolvedBuildGraph::TargetEntry& entry : graph->targets())
         entries.emplace(entry.target, &entry);
     for (const MappedTargetOutputs& mapped : outputs.targets)
-        mapped_outputs.emplace(mapped.canonical_label, &mapped);
+        mapped_outputs.emplace(mapped.target, &mapped);
 
     TypedDependencyPlan plan;
     const std::vector<const TargetNode*> targets = builder.target_nodes();
     plan.targets.reserve(targets.size());
     for (const TargetNode* target : targets) {
-        auto output = mapped_outputs.find(target->identity().canonical_label);
+        auto output = mapped_outputs.find(target);
         const auto* entry = entries.at(target);
         if (output == mapped_outputs.end()) {
             *error = Error(target->span(), "Missing mapped outputs for target '"
-                               + target->identity().canonical_label + "'");
+                               + target->label().canonical() + "'");
             return std::nullopt;
         }
 
         PlannedTarget planned{
-            .canonical_label = target->identity().canonical_label,
+            .canonical_label = target->label().canonical(),
             .kind = target->type(),
             .compile_units = output->second->compile_units,
             .artifact_path = output->second->artifact_path,
@@ -59,12 +59,10 @@ std::optional<TypedDependencyPlan> create_typed_dependency_plan(
         };
         planned.dependencies.reserve(entry->dependencies.size());
         for (const ResolvedBuildGraph::TargetEdge& dependency : entry->dependencies) {
-            const std::string& dependency_label =
-                dependency.target->identity().canonical_label;
             const MappedTargetOutputs* dependency_output =
-                mapped_outputs.at(dependency_label);
+                mapped_outputs.at(dependency.target);
             PlannedTargetDependency planned_dependency{
-                .canonical_label = dependency.target->identity().canonical_label,
+                .canonical_label = dependency.target->label().canonical(),
                 .kind = dependency.kind,
                 .build_outputs = dependency_output->object_paths,
             };
@@ -79,14 +77,13 @@ std::optional<TypedDependencyPlan> create_typed_dependency_plan(
         if (target->type() != TargetNode::Executable)
             continue;
 
-        const MappedTargetOutputs* mapped = mapped_outputs.at(
-            target->identity().canonical_label);
+        const MappedTargetOutputs* mapped = mapped_outputs.at(target);
         if (!mapped->artifact_path) {
             *error = Error(target->span(), "Executable has no mapped output");
             return std::nullopt;
         }
         ExecutableLinkPlan link_plan{
-            .target_label = target->identity().canonical_label,
+            .target_label = target->label().canonical(),
             .executable_path = *mapped->artifact_path,
             .ordered_inputs = {},
             .object_paths = {},
@@ -114,18 +111,18 @@ std::optional<TypedDependencyPlan> create_typed_dependency_plan(
         };
 
         for (const CompileUnit& unit : mapped->compile_units)
-            append_object(unit.object_path, target->identity().canonical_label);
+            append_object(unit.object_path, target->label().canonical());
 
         std::vector<const TargetNode*> closure;
-        std::unordered_set<std::string> visited_targets;
+        std::unordered_set<const TargetNode*> visited_targets;
         std::unordered_set<std::string> visited_archives;
         auto visit_dependency = [&](auto&& self, const TargetNode* dependency) -> bool {
-            const std::string& label = dependency->identity().canonical_label;
-            if (!visited_targets.insert(label).second)
+            if (!visited_targets.insert(dependency).second)
                 return true;
 
             closure.push_back(dependency);
-            const MappedTargetOutputs* dependency_output = mapped_outputs.at(label);
+            const std::string label = dependency->label().canonical();
+            const MappedTargetOutputs* dependency_output = mapped_outputs.at(dependency);
             if (dependency->type() == TargetNode::SourceSet) {
                 for (const CompileUnit& unit : dependency_output->compile_units)
                     append_object(unit.object_path, label);
@@ -162,16 +159,16 @@ std::optional<TypedDependencyPlan> create_typed_dependency_plan(
             }
         }
 
-        std::unordered_set<std::string> visited_configs;
+        std::unordered_set<const ConfigNode*> visited_configs;
         auto append_target_settings = [&](const TargetNode* settings_target) -> bool {
             const EffectiveTargetSettings* settings = effective_configs->find(*settings_target);
             if (!settings) {
                 *error = Error(settings_target->span(), "Missing effective settings for target '"
-                                   + settings_target->identity().canonical_label + "'");
+                                   + settings_target->label().canonical() + "'");
                 return false;
             }
             for (const EffectiveLinkSettings& config : settings->config_link_settings) {
-                if (visited_configs.insert(config.config_label).second)
+                if (visited_configs.insert(config.config).second)
                     append_link_settings(&link_plan, config);
             }
             append_link_settings(&link_plan, settings->direct_link_settings);

@@ -80,7 +80,7 @@ std::unique_ptr<ConfigNode> parse_config_node(
     BuildRoot* build_root = scope->get_build_root();
     DCHECK(build_root);
     auto node = std::make_unique<ConfigNode>(
-        std::string(label), Path(build_root->path()), origin);
+        Label::declaration(Path(build_root->path()), std::string(label)), origin);
 
     node->m_declared_variables = declared_variables(scope, origin);
     if (!reject_unsupported_path_variables(scope, origin, error))
@@ -117,7 +117,9 @@ std::unique_ptr<TargetNode> parse_target_node(
     BuildRoot* build_root = scope->get_build_root();
     DCHECK(build_root);
     auto node = std::make_unique<TargetNode>(
-        type, std::string(label), Path(build_root->path()), origin);
+        type,
+        Label::declaration(Path(build_root->path()), std::string(label)),
+        origin);
 
     node->m_declared_variables = declared_variables(scope, origin);
     if (!reject_unsupported_path_variables(scope, origin, error))

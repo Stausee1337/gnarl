@@ -134,31 +134,31 @@ TEST(GraphValidationRetainsAcyclicTypedEdges) {
     ASSERT_EQ(graph->targets().size(), 3u);
     ASSERT_EQ(graph->configs().size(), 2u);
     ASSERT_EQ(
-        graph->targets()[0].target->identity().canonical_label,
+        graph->targets()[0].target->label().canonical(),
         "//acyclic:app");
     ASSERT_EQ(graph->targets()[0].dependencies.size(), 2u);
     ASSERT_EQ(
         graph->targets()[0].dependencies[0].kind,
         gnarl::ResolvedBuildGraph::TargetEdgeKind::Deps);
     ASSERT_EQ(
-        graph->targets()[0].dependencies[0].target->identity().canonical_label,
+        graph->targets()[0].dependencies[0].target->label().canonical(),
         "//acyclic:middle");
     ASSERT_EQ(
         graph->targets()[0].dependencies[1].kind,
         gnarl::ResolvedBuildGraph::TargetEdgeKind::DataDeps);
     ASSERT_EQ(
-        graph->targets()[0].dependencies[1].target->identity().canonical_label,
+        graph->targets()[0].dependencies[1].target->label().canonical(),
         "//acyclic:leaf");
     ASSERT_EQ(graph->targets()[1].configs.size(), 1u);
     ASSERT_EQ(
         graph->targets()[1].configs[0].kind,
         gnarl::ResolvedBuildGraph::TargetConfigEdgeKind::Configs);
     ASSERT_EQ(
-        graph->targets()[1].configs[0].config->identity().canonical_label,
+        graph->targets()[1].configs[0].config->label().canonical(),
         "//acyclic:flags");
     ASSERT_EQ(graph->configs()[1].configs.size(), 1u);
     ASSERT_EQ(
-        graph->configs()[1].configs[0].config->identity().canonical_label,
+        graph->configs()[1].configs[0].config->label().canonical(),
         "//acyclic:base");
     return true;
 }

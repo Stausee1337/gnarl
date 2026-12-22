@@ -62,6 +62,15 @@ Path Label::declaration_root(const Scope& scope) {
     return resolve_unique(build_root->path(), "");
 }
 
+Label Label::declaration(Path target_root, std::string name) {
+    return Label(
+        Span(),
+        resolve_unique(target_root, ""),
+        std::move(name),
+        {},
+        false);
+}
+
 std::optional<Label> Label::parse(
     std::string_view path,
     Span origin,

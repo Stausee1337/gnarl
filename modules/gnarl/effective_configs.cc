@@ -112,8 +112,7 @@ CompileSettings EffectiveTargetSettings::compile_settings(SourceLanguage languag
 const EffectiveTargetSettings* EffectiveConfigPlan::find(const TargetNode& target) const {
     auto found = std::find_if(
         m_targets.begin(), m_targets.end(), [&](const EffectiveTargetSettings& settings) {
-            return settings.target->identity().canonical_label
-                == target.identity().canonical_label;
+            return settings.target == &target;
         });
     return found == m_targets.end() ? nullptr : &*found;
 }
@@ -148,6 +147,7 @@ std::optional<EffectiveConfigPlan> EffectiveConfigPlan::create(
             .config_labels = {},
             .config_link_settings = {},
             .direct_link_settings = {
+                .config = nullptr,
                 .config_label = {},
                 .ldflags = {},
                 .lib_dirs = {},
@@ -162,13 +162,13 @@ std::optional<EffectiveConfigPlan> EffectiveConfigPlan::create(
             .lib_dirs = {},
             .libs = {},
         };
-        std::unordered_set<std::string> seen_configs;
+        std::unordered_set<const ConfigNode*> seen_configs;
 
         auto expand_config = [&](auto&& self, const ConfigNode* config) -> bool {
-            const std::string& label = config->identity().canonical_label;
-            if (!seen_configs.insert(label).second)
+            if (!seen_configs.insert(config).second)
                 return true;
 
+            const std::string label = config->label().canonical();
             const ResolvedBuildGraph::ConfigEntry* config_entry = configs.at(config);
             for (const ResolvedBuildGraph::ConfigEdge& edge : config_entry->configs) {
                 if (!self(self, edge.config))
@@ -178,6 +178,7 @@ std::optional<EffectiveConfigPlan> EffectiveConfigPlan::create(
             if (!append_flags(&settings, config->flags(), workspace.path_access(), error))
                 return false;
             EffectiveLinkSettings link_settings{
+                .config = config,
                 .config_label = label,
                 .ldflags = config->flags().ldflags,
                 .lib_dirs = {},
@@ -206,10 +207,9 @@ std::optional<EffectiveConfigPlan> EffectiveConfigPlan::create(
             return std::nullopt;
         }
 
-        std::unordered_set<std::string> seen_targets;
+        std::unordered_set<const TargetNode*> seen_targets;
         auto visit_dependency = [&](auto&& self, const TargetNode* dependency) -> bool {
-            const std::string& label = dependency->identity().canonical_label;
-            if (!seen_targets.insert(label).second)
+            if (!seen_targets.insert(dependency).second)
                 return true;
 
             const ResolvedBuildGraph::TargetEntry* dependency_entry = targets.at(dependency);
