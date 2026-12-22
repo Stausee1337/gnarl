@@ -56,6 +56,7 @@ test_executable(
         'tests/gnarl_conversion_tests.cc',
         'tests/gnarl_target_output_tests.cc',
         'tests/gnarl_graph_resolution_tests.cc',
+        'tests/gnarl_effective_config_tests.cc',
         'modules/basic/getopts_tests.cc',
     ],
     deps = [ ':basic', ':gnarl_lib' ],

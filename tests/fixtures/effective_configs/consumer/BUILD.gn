@@ -1,0 +1,29 @@
+source_set("leaf") {
+  public_configs = [ "//config_defs:leaf_public" ]
+  cflags = [ "leaf-local" ]
+}
+
+source_set("middle") {
+  configs = [ "//config_defs:private" ]
+  public_configs = [ "//config_defs:middle_public" ]
+  deps = [ ":leaf" ]
+  cflags = [ "middle-local" ]
+}
+
+executable("tool") {
+  public_configs = [ "//config_defs:data_public" ]
+  cflags = [ "data-local" ]
+}
+
+executable("app") {
+  configs = [ "//config_defs:outer", "//config_defs:inner" ]
+  public_configs = [ "//config_defs:shared" ]
+  deps = [ ":middle" ]
+  public_deps = [ ":leaf" ]
+  data_deps = [ ":tool" ]
+  cflags = [ "local", "local" ]
+  cflags_c = [ "local-c" ]
+  cflags_cc = [ "local-cxx" ]
+  include_dirs = [ "local_include" ]
+  lib_dirs = [ "local_lib" ]
+}

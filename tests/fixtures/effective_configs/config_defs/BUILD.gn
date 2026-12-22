@@ -1,0 +1,38 @@
+config("base") {
+  cflags = [ "base", "repeat" ]
+  cflags_c = [ "base-c" ]
+  cflags_cc = [ "base-cxx" ]
+  defines = [ "BASE" ]
+  include_dirs = [ "include", "//global_include" ]
+  lib_dirs = [ "lib" ]
+}
+
+config("inner") {
+  configs = [ ":base" ]
+  cflags = [ "inner", "repeat" ]
+}
+
+config("shared") {
+  cflags = [ "shared" ]
+}
+
+config("outer") {
+  configs = [ ":inner", ":shared" ]
+  cflags = [ "outer" ]
+}
+
+config("middle_public") {
+  cflags = [ "middle-public" ]
+}
+
+config("leaf_public") {
+  cflags = [ "leaf-public" ]
+}
+
+config("private") {
+  cflags = [ "private-config" ]
+}
+
+config("data_public") {
+  cflags = [ "data-public" ]
+}
