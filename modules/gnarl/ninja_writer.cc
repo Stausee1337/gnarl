@@ -330,6 +330,7 @@ NinjaWriterPlan create_ninja_writer_plan(
 void write_ninja_files(const NinjaWriterPlan& plan) {
     const fs::path manifest_path(plan.manifest_path);
     const fs::path build_dir = manifest_path.parent_path();
+    fs::create_directories(build_dir / "out");
     for (const NinjaTargetPlan& target : plan.targets)
         write_fragment(target, build_dir);
     write_top_level(plan);
