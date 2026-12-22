@@ -264,13 +264,16 @@ def run():
         case = create_case(name, build_files, sources, setup)
         assert_failure(case, expected)
 
-    source = WORK / "overlapping-build" / "source"
+    source = WORK / "same-directory-build" / "source"
     source.mkdir(parents=True)
     (source / ".gnarl").write_text("", encoding="utf-8")
     (source / "BUILD.gn").write_text("", encoding="utf-8")
-    overlap = run_command([CLI, "gen", "."], cwd=source)
-    overlap.assert_exit_code(1)
-    overlap.assert_stderr_contains("must not overlap the source root")
+    for same_directory in (".", "./nested/..", "../source"):
+        same = run_command([CLI, "gen", same_directory], cwd=source)
+        same.assert_exit_code(1)
+        same.assert_stderr_contains("build directory must not be the source root")
+        assert "overlap" not in same.stderr, same.diagnostics()
+        assert same.stdout == "", same.diagnostics()
 
     print("Gnarl MVP negative subprocess tests passed")
 

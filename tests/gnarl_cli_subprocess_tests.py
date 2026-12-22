@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 
 import pathlib
-import shutil
 import subprocess
 import sys
+import tempfile
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -42,30 +42,40 @@ for arguments, explanation in usage_errors:
     assert explanation in result.stderr, (arguments, result.stderr)
     assert result.stdout == ""
 
-build_dir = ROOT / "out" / "gnarl-cli-test-build"
-shutil.rmtree(build_dir, ignore_errors=True)
-relative_build_dir = pathlib.Path(
-    "..", "..", "out", "gnarl-cli-test-build", "..", "gnarl-cli-test-build"
-)
-result = run(["gen", str(relative_build_dir)], fixture)
-assert result.returncode == 0, result.stderr
-assert result.stdout == ""
-assert result.stderr == ""
-manifest = (build_dir / "build.ninja").read_text(encoding="utf-8")
-assert "rule gnarl_regen\n" in manifest
-assert "build build.ninja: gnarl_regen" in manifest
-
-for overlapping_dir in (".", ".."):
-    result = run(["gen", overlapping_dir], fixture)
-    assert result.returncode == 1
-    assert "must not overlap the source root" in result.stderr
+for same_directory in (".", "./nested/..", "../cli-fixture"):
+    result = run(["gen", same_directory], fixture)
+    assert result.returncode == 1, (same_directory, result.stderr)
+    assert "build directory must not be the source root" in result.stderr
+    assert "overlap" not in result.stderr
     assert result.stdout == ""
 
+with tempfile.TemporaryDirectory(prefix="gnarl-cli-nested-", dir=fixture) as temp:
+    nested_build = pathlib.Path(temp) / "build"
+    result = run(["gen", str(nested_build)], fixture)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == ""
+    assert result.stderr == ""
+    manifest = (nested_build / "build.ninja").read_text(encoding="utf-8")
+    assert "rule gnarl_regen\n" in manifest
+    assert "build build.ninja: gnarl_regen" in manifest
+
+with tempfile.TemporaryDirectory(prefix="gnarl-cli-external-", dir=ROOT / "out") as temp:
+    external_build = pathlib.Path(temp) / "build"
+    equivalent_external_build = external_build.parent / "unused" / ".." / "build"
+    result = run(["gen", str(equivalent_external_build)], fixture)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == ""
+    assert result.stderr == ""
+    manifest = (external_build / "build.ninja").read_text(encoding="utf-8")
+    assert "rule gnarl_regen\n" in manifest
+    assert "build build.ninja: gnarl_regen" in manifest
+
 invalid_fixture = ROOT / "tests" / "cli-error-fixture"
-result = run(["gen", str(build_dir)], invalid_fixture)
-assert result.returncode == 1
-assert "ERROR at " in result.stderr
-assert "expected source-aware diagnostic" in result.stderr
-assert result.stdout == ""
+with tempfile.TemporaryDirectory(prefix="gnarl-cli-error-", dir=ROOT / "out") as temp:
+    result = run(["gen", str(pathlib.Path(temp) / "build")], invalid_fixture)
+    assert result.returncode == 1
+    assert "ERROR at " in result.stderr
+    assert "expected source-aware diagnostic" in result.stderr
+    assert result.stdout == ""
 
 print("CLI subprocess tests passed")

@@ -67,15 +67,10 @@ bool parse_command(int argc, char* argv[], Command* command, std::string* build_
     return usage_error("unknown command `" + first_argument + "`");
 }
 
-bool is_path_prefix(const std::filesystem::path& prefix,
-                    const std::filesystem::path& path) {
-    auto prefix_component = prefix.begin();
-    auto path_component = path.begin();
-    for (; prefix_component != prefix.end(); ++prefix_component, ++path_component) {
-        if (path_component == path.end() || *prefix_component != *path_component)
-            return false;
-    }
-    return true;
+std::filesystem::path without_trailing_separator(std::filesystem::path path) {
+    while (path != path.root_path() && path.filename().empty())
+        path = path.parent_path();
+    return path;
 }
 
 bool resolve_build_config(const std::filesystem::path& source_dir,
@@ -89,6 +84,7 @@ bool resolve_build_config(const std::filesystem::path& source_dir,
         *error_message = "could not resolve source directory: " + error.message();
         return false;
     }
+    canonical_source = without_trailing_separator(canonical_source);
 
     std::filesystem::path requested(requested_build_dir);
     if (!requested.is_absolute())
@@ -101,10 +97,10 @@ bool resolve_build_config(const std::filesystem::path& source_dir,
         return false;
     }
     canonical_build = canonical_build.lexically_normal();
+    canonical_build = without_trailing_separator(canonical_build);
 
-    if (is_path_prefix(canonical_source, canonical_build) ||
-        is_path_prefix(canonical_build, canonical_source)) {
-        *error_message = "build directory must not overlap the source root";
+    if (canonical_build == canonical_source) {
+        *error_message = "build directory must not be the source root";
         return false;
     }
 
