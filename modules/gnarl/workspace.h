@@ -37,7 +37,7 @@ public:
 
     struct Options {
         std::string source_dir;
-        BuildConfig build_config;
+        BuildConfig build_config{};
     };
 
     static Workspace* create(Options options);

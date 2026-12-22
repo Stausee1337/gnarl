@@ -1,0 +1,5 @@
+import("build_defs.gn")
+
+assert(root_build_dir != "")
+assert(root_out_dir == root_build_dir + "/out")
+assert(root_gen_dir == root_build_dir + "/gen")
