@@ -59,7 +59,6 @@ std::optional<Label> Label::parse(
 
     return Label(
         origin,
-        std::move(parsed_path),
         std::move(target_root),
         std::move(name),
         std::string(path),

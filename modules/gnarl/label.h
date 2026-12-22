@@ -26,7 +26,6 @@ public:
     const Span& span() const { return m_span; }
 
     const std::string& name() const { return m_name; }
-    const Path& path() const { return m_path; }
     const Path& target_root() const { return m_target_root; }
     const std::string& spelling() const { return m_spelling; }
 
@@ -40,13 +39,11 @@ public:
 private:
     Label(
         Span span,
-        Path path,
         Path target_root,
         std::string name,
         std::string spelling,
         bool is_local)
         : m_span(span),
-          m_path(std::move(path)),
           m_target_root(std::move(target_root)),
           m_name(std::move(name)),
           m_spelling(std::move(spelling)),
@@ -54,7 +51,6 @@ private:
     { }
 
     Span m_span;
-    Path m_path;
     Path m_target_root;
     std::string m_name;
     std::string m_spelling;
