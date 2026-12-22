@@ -115,7 +115,7 @@ bool resolve_build_config(const std::filesystem::path& source_dir,
 }
 
 void run_generation(const BuildConfig& build_config, const std::filesystem::path& source_dir,
-                    int* exit_code) {
+                    const std::filesystem::path& gnarl_executable, int* exit_code) {
     Workspace* workspace = Workspace::create({
         .source_dir = source_dir.string(),
         .build_config = build_config,
@@ -136,7 +136,8 @@ void run_generation(const BuildConfig& build_config, const std::filesystem::path
                     create_typed_dependency_plan(*maybe_builder, *outputs, &error);
                 if (dependencies) {
                     NinjaWriterPlan plan = create_ninja_writer_plan(
-                        *outputs, *maybe_builder->effective_configs(), *dependencies);
+                        *outputs, *maybe_builder->effective_configs(), *dependencies,
+                        *workspace, gnarl_executable.string());
                     write_ninja_files(plan);
                 }
             }
@@ -185,7 +186,14 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
+    const std::filesystem::path gnarl_executable =
+        std::filesystem::canonical("/proc/self/exe", error);
+    if (error) {
+        std::cerr << "ERROR: could not resolve gnarl executable: " << error.message() << '\n';
+        return 1;
+    }
+
     int exit_code;
-    gnarl::run_generation(build_config, source_dir, &exit_code);
+    gnarl::run_generation(build_config, source_dir, gnarl_executable, &exit_code);
     return exit_code;
 }

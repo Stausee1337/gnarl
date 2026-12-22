@@ -55,7 +55,8 @@ public:
         if (!dependencies)
             return;
         m_plan = gnarl::create_ninja_writer_plan(
-            *outputs, *m_builder->effective_configs(), *dependencies);
+            *outputs, *m_builder->effective_configs(), *dependencies,
+            *m_workspace, "/usr/bin/gnarl");
     }
 
     ~NinjaWriterFixture() {

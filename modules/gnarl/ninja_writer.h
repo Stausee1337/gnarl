@@ -10,6 +10,8 @@
 
 namespace gnarl {
 
+class Workspace;
+
 struct NinjaCompileEdge final {
     std::string source_path;
     std::string object_path;
@@ -35,6 +37,9 @@ struct NinjaTargetPlan final {
 
 struct NinjaWriterPlan final {
     std::string manifest_path;
+    std::string source_root;
+    std::string gnarl_executable;
+    std::vector<std::string> regeneration_inputs;
     std::vector<NinjaTargetPlan> targets;
     std::vector<std::string> all_outputs;
 };
@@ -44,7 +49,9 @@ struct NinjaWriterPlan final {
 NinjaWriterPlan create_ninja_writer_plan(
     const TargetOutputPlan& outputs,
     const EffectiveConfigPlan& effective_configs,
-    const TypedDependencyPlan& dependencies);
+    const TypedDependencyPlan& dependencies,
+    const Workspace& workspace,
+    std::string gnarl_executable);
 
 // Writes the manifest and target fragments. Stale generated files are retained.
 void write_ninja_files(const NinjaWriterPlan& plan);

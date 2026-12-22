@@ -7,6 +7,7 @@
 #include <string>
 #include <string_view>
 #include <vector>
+#include "gnarl/workspace.h"
 
 namespace gnarl {
 namespace {
@@ -118,8 +119,14 @@ std::ofstream open_output(const fs::path& path) {
 
 void write_top_level(const NinjaWriterPlan& plan) {
     const fs::path manifest_path(plan.manifest_path);
+    const fs::path build_dir = manifest_path.parent_path();
     std::ofstream output = open_output(manifest_path);
     output << "ninja_required_version = 1.10\n\n"
+           << "rule gnarl_regen\n"
+           << "  command = cd " << escape_ninja_value(shell_quote(plan.source_root))
+           << " && " << escape_ninja_value(shell_quote(plan.gnarl_executable))
+           << " gen " << escape_ninja_value(shell_quote(build_dir.string())) << '\n'
+           << "  description = Regenerating build.ninja\n\n"
            << "rule gnarl_cc\n"
            << "  command = " << kMvpTools.c_compiler
            << " $flags -MMD -MF $depfile_arg -MQ $object_arg -c $source_arg -o $object_arg\n"
@@ -143,6 +150,11 @@ void write_top_level(const NinjaWriterPlan& plan) {
 
     for (const NinjaTargetPlan& target : plan.targets)
         output << "subninja " << escape_ninja_path(target.fragment_path) << '\n';
+
+    output << "\nbuild build.ninja: gnarl_regen";
+    for (const std::string& path : plan.regeneration_inputs)
+        output << ' ' << escape_ninja_path(relative_to_build_dir(path, build_dir));
+    output << "\n  generator = 1\n";
 
     output << "\nbuild all: phony";
     for (const std::string& path : plan.all_outputs)
@@ -229,13 +241,20 @@ void write_fragment(const NinjaTargetPlan& target, const fs::path& build_dir) {
 NinjaWriterPlan create_ninja_writer_plan(
     const TargetOutputPlan& outputs,
     const EffectiveConfigPlan& effective_configs,
-    const TypedDependencyPlan& dependencies) {
+    const TypedDependencyPlan& dependencies,
+    const Workspace& workspace,
+    std::string gnarl_executable) {
     const fs::path build_dir = fs::path(outputs.manifest_path).parent_path();
     NinjaWriterPlan plan{
         .manifest_path = outputs.manifest_path,
+        .source_root = std::string(workspace.source_dir().string()),
+        .gnarl_executable = std::move(gnarl_executable),
+        .regeneration_inputs = {},
         .targets = {},
         .all_outputs = {},
     };
+    plan.regeneration_inputs.assign(
+        workspace.input_files().begin(), workspace.input_files().end());
     plan.targets.reserve(outputs.targets.size());
 
     std::size_t executable_index = 0;
