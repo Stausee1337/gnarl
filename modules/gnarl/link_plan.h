@@ -15,6 +15,7 @@ class Builder;
 struct PlannedTargetDependency final {
     std::string canonical_label;
     ResolvedBuildGraph::TargetEdgeKind kind;
+    // Mapped outputs of the resolved target, kept for value-only downstream plans.
     std::vector<std::string> build_outputs;
 };
 

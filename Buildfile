@@ -60,6 +60,7 @@ test_executable(
         'tests/gnarl_graph_resolution_tests.cc',
         'tests/gnarl_effective_config_tests.cc',
         'tests/gnarl_link_plan_tests.cc',
+        'tests/gnarl_ninja_writer_tests.cc',
         'modules/basic/getopts_tests.cc',
     ],
     deps = [ ':basic', ':gnarl_lib' ],

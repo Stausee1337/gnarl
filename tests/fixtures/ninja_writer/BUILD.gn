@@ -1,0 +1,28 @@
+config("settings") {
+  cflags = ["-DVALUE=one two;\$HOME:literal'"]
+  defines = ["FEATURE=space value"]
+  include_dirs = ["include dir\$#colon:'"]
+  ldflags = ["-Wl,flag;literal\$HOME"]
+  lib_dirs = ["library dir\$#colon:'"]
+  libs = ["m"]
+}
+
+source_set("objects") {
+  sources = ["source space/odd\$#colon:name'file.cc"]
+  public_configs = [":settings"]
+}
+
+static_library("archive") {
+  sources = ["archive.c"]
+  deps = [":objects"]
+}
+
+executable("data_tool") {
+  sources = ["data_tool.c"]
+}
+
+executable("app") {
+  sources = ["main.cpp"]
+  deps = [":objects", ":archive", "//sub:nested"]
+  data_deps = [":data_tool"]
+}
