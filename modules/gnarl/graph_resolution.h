@@ -47,6 +47,8 @@ public:
 
 private:
     bool validate_edges(Error* error) const;
+    bool validate_target_cycles(Error* error) const;
+    bool validate_config_cycles(Error* error) const;
 
     std::vector<TargetEntry> m_targets;
     std::vector<ConfigEntry> m_configs;
