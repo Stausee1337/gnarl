@@ -15,6 +15,12 @@ namespace gnarl {
 class Scope;
 class BuildRoot;
 
+struct BuildConfig {
+    std::string root_build_dir;
+    std::string root_out_dir;
+    std::string root_gen_dir;
+};
+
 struct EvaluatedSourceFile {
     std::unique_ptr<SourceFile> file;
     std::unique_ptr<Scope> scope;
@@ -31,6 +37,7 @@ public:
 
     struct Options {
         std::string source_dir;
+        BuildConfig build_config;
     };
 
     static Workspace* create(Options options);
@@ -47,11 +54,13 @@ public:
 
     Scope& globals() const { return *m_globals.get(); }
     const Path& source_dir() const { return m_source_dir; }
+    const BuildConfig& build_config() const { return m_build_config; }
 
 private:
     Workspace(Options options);
 
     Path m_source_dir;
+    BuildConfig m_build_config;
 
     // contians all global variables
     std::unique_ptr<Scope> m_globals;

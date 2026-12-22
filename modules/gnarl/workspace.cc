@@ -11,8 +11,15 @@
 namespace gnarl {
 
 Workspace::Workspace(Workspace::Options options)
-    : m_source_dir(options.source_dir) {
+    : m_source_dir(options.source_dir),
+    m_build_config(std::move(options.build_config)) {
     m_globals = std::make_unique<Scope>(new Scope());
+    m_globals->set_value(
+        "root_build_dir", Value(nullptr, std::string(m_build_config.root_build_dir)));
+    m_globals->set_value(
+        "root_out_dir", Value(nullptr, std::string(m_build_config.root_out_dir)));
+    m_globals->set_value(
+        "root_gen_dir", Value(nullptr, std::string(m_build_config.root_gen_dir)));
 }
 
 Workspace* Workspace::create(Workspace::Options options) {
