@@ -32,6 +32,7 @@ usage_errors = (
     (["bad-command"], "unknown command"),
     (["--verbose"], "unknown option"),
     (["gen"], "missing required <build-dir>"),
+    (["gen", ""], "<build-dir> must not be empty"),
     (["gen", "out", "extra"], "unexpected extra argument"),
 )
 for arguments, explanation in usage_errors:
