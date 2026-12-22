@@ -57,7 +57,7 @@ public:
     void record_input_file(PathView path);
 
     Scope& globals() const { return *m_globals.get(); }
-    const Path& source_dir() const { return m_source_dir; }
+    const std::filesystem::path& source_dir() const { return m_source_dir; }
     const PathAccess& path_access() const { return m_path_access; }
     const BuildConfig& build_config() const { return m_build_config; }
     const std::set<std::string>& input_files() const { return m_input_files; }
@@ -65,7 +65,7 @@ public:
 private:
     Workspace(Options options);
 
-    Path m_source_dir;
+    std::filesystem::path m_source_dir;
     PathAccess m_path_access;
     BuildConfig m_build_config;
 

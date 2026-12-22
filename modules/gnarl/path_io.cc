@@ -5,7 +5,6 @@
 #include <vector>
 
 #include "basic/assertions.h"
-#include "gnarl/workspace.h"
 #include "gnarl/path_io.h"
 
 namespace gnarl {
@@ -174,53 +173,28 @@ bool PathView::operator==(const PathView& other) const {
     return m_length == other.m_length && strncmp(m_data, other.m_data, m_length) == 0;
 }
 
-PathView source_dir() {
-    Workspace* workspace = Workspace::current();
-    DCHECK(workspace);
-    return workspace->source_dir();
-}
-
 Path normalize(PathView path, bool keep_source_dir) {
+    (void)keep_source_dir;
     if (path.size() == 0) return Path();
 
     PathParser path_parser = path.components();
-    PathParser source_dir_parser = source_dir().components();
-
     std::vector<PathParser::Component> components;
 
     PathParser::Component component;
-    if (!path_parser.advance(component))
-        return Path();
-
-    // TODO: maybe figure out a way to write without goto?
-    PathParser* parser = &path_parser;
-    if (component.kind == PathParser::Component::SourceDir && !keep_source_dir)
-        parser = &source_dir_parser;
-    else
-        goto do_parse;
-
-    while (parser->advance(component)) {
-do_parse:
-        if (component.kind != PathParser::Component::ParentDir) {
+    while (path_parser.advance(component)) {
+        if (component.kind == PathParser::Component::Normal
+            || component.kind == PathParser::Component::RootDir
+            || component.kind == PathParser::Component::SourceDir) {
             components.push_back(component);
             continue;
         }
-        PathParser::Component::Kind* prev_kind = &(components.end() - 1)->kind;
-        if (components.size() > 1 && *prev_kind != PathParser::Component::ParentDir)
+        if (!components.empty()
+            && components.back().kind == PathParser::Component::Normal) {
             components.pop_back();
-        else if (components.size() == 1 && 
-                *prev_kind != PathParser::Component::RootDir &&
-                *prev_kind != PathParser::Component::ParentDir)
-            components.pop_back();
-        else if (components.size() == 1 && *prev_kind != PathParser::Component::RootDir)
+        } else if (components.empty()
+                   || components.back().kind == PathParser::Component::ParentDir) {
             components.push_back(component);
-        else if (components.size() == 0)
-            components.push_back(component);
-    }
-
-    if (path_parser.advance(component)) {
-        parser = &path_parser;
-        goto do_parse;
+        }
     }
 
     Path normalized; 
@@ -260,16 +234,11 @@ bool strip_prefix(PathView path, PathView prefix, Path& result) {
 
 Path resolve_unique(PathView path, PathView currdir) {
     if (path.is_source_absolute()) {
-        return normalize(path, /*keep_source_dir=*/ true);
+        return normalize(path);
     } else if (path.is_absolute()) {
-        Path absolute = normalize(path);
-        Path result("//");
-        if (strip_prefix(absolute, source_dir(), result))
-            return result;
-        return absolute;
+        return normalize(path);
     }
     
-    DCHECK(currdir.is_absolute() || currdir.is_source_absolute());
     Path absolute = normalize(currdir);
     absolute += path;
     return resolve_unique(absolute, "");
