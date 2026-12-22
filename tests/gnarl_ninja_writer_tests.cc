@@ -95,10 +95,21 @@ TEST(NinjaWriterEmitsValidatedTargetTopologyAndStablePlans) {
 
     const fs::path manifest_path = fixture.build_dir() / "build.ninja";
     const std::string manifest = read_file(manifest_path);
+    std::string escaped_build_dir = fixture.build_dir().string();
+    escaped_build_dir.replace(escaped_build_dir.find('$'), 1, "$$");
     ASSERT(manifest.find("rule gnarl_cc\n") != std::string::npos);
     ASSERT(manifest.find("rule gnarl_cxx\n") != std::string::npos);
     ASSERT(manifest.find("rule gnarl_archive\n") != std::string::npos);
     ASSERT(manifest.find("rule gnarl_link\n") != std::string::npos);
+    ASSERT(manifest.find("rule gnarl_regen\n") != std::string::npos);
+    ASSERT(manifest.find("  command = cd '") != std::string::npos);
+    ASSERT(manifest.find("' gen '" + escaped_build_dir + "'\n")
+           != std::string::npos);
+    ASSERT(manifest.find("build build.ninja: gnarl_regen") != std::string::npos);
+    ASSERT(manifest.find("generator = 1\n") != std::string::npos);
+    ASSERT(manifest.find("../ninja_writer/.gnarl") != std::string::npos);
+    ASSERT(manifest.find("../ninja_writer/BUILD.gn") != std::string::npos);
+    ASSERT(manifest.find("../ninja_writer/sub/BUILD.gn") != std::string::npos);
     ASSERT(manifest.find("command = clang++ $flags -MMD -MF $depfile_arg -MQ "
                          "$object_arg -c $source_arg -o $object_arg")
            != std::string::npos);

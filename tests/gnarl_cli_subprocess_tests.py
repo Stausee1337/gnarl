@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import pathlib
+import shutil
 import subprocess
 import sys
 
@@ -41,6 +42,7 @@ for arguments, explanation in usage_errors:
     assert result.stdout == ""
 
 build_dir = ROOT / "out" / "gnarl-cli-test-build"
+shutil.rmtree(build_dir, ignore_errors=True)
 relative_build_dir = pathlib.Path(
     "..", "..", "out", "gnarl-cli-test-build", "..", "gnarl-cli-test-build"
 )
@@ -48,7 +50,9 @@ result = run(["gen", str(relative_build_dir)], fixture)
 assert result.returncode == 0, result.stderr
 assert result.stdout == ""
 assert result.stderr == ""
-assert not (build_dir / "build.ninja").exists()
+manifest = (build_dir / "build.ninja").read_text(encoding="utf-8")
+assert "rule gnarl_regen\n" in manifest
+assert "build build.ninja: gnarl_regen" in manifest
 
 for overlapping_dir in (".", ".."):
     result = run(["gen", overlapping_dir], fixture)

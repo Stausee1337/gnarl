@@ -1,0 +1,6 @@
+import("build_defs.gn")
+
+static_library("archive") {
+  sources = ["main.cc"]
+  deps = ["//sub:sub_lib"]
+}

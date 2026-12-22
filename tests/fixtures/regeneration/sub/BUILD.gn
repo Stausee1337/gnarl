@@ -1,0 +1,5 @@
+import("../shared/sub_defs.gn")
+
+source_set("sub_lib") {
+  sources = ["sub.cc"]
+}
