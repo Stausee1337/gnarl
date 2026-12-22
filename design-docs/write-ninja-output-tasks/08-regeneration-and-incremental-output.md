@@ -1,20 +1,22 @@
-# Task 8: Add regeneration inputs and reliable incremental behavior
+# Task 8: Add regeneration inputs and compiler dependency tracking
 
 ## Objective
 
-Make Ninja rerun gnarl when build descriptions or generation options change.
+Make Ninja rerun Gnarl when tracked graph inputs change and rebuild affected
+objects when compiler inputs change.
 
 ## Scope
 
 - Record all inputs that affect generated Ninja files.
 - Define the regeneration command/options and Ninja manifest regeneration rule.
 - Verify compiler/source dependency tracking and the output layout.
-- Ensure changes to CLI options, tool configuration, and imported build files invalidate generation.
+- Track the inputs defined by the contract; the MVP has a fixed CLI and
+  toolchain, not user-selectable tool options.
 
 ## Dependencies
 
-- Task 1: Decide the Ninja-output MVP contract.
-- Task 2: Define the CLI and output-root contract.
+- Task 1: Use the approved Ninja-output MVP contract.
+- Task 2: Implement the CLI and output-root contract.
 - Task 7: Write deterministic Ninja files and safe tool commands.
 
 ## Concrete files/components
@@ -27,25 +29,33 @@ Make Ninja rerun gnarl when build descriptions or generation options change.
 
 ## Implementation notes
 
-- The original design says regeneration is not a concern and proposes full generation on each explicit run. That does not define Ninja's automatic regeneration behavior. Replace that assumption with a concrete decision.
-- Include the root `.gnarl`, every evaluated `BUILD.gn` and imported file, generator executable/script, relevant configuration, and options in regeneration inputs as applicable.
+- Support both explicit `gnarl gen <build-dir>` and automatic regeneration
+  through a Ninja `generator` edge. Track the root `.gnarl`, every evaluated
+  `BUILD.gn` and imported file as graph inputs. The MVP has no user-selectable
+  toolchain or generation options.
 - Ensure generated manifests do not depend on invocation-only relative paths that change when Ninja runs from another working directory.
 - Ensure graph-validation failures are reported before generated output is
   touched. Filesystem failures, interrupted writes, crash/power-loss
   consistency, and atomic publication are explicitly outside the MVP contract.
-- Verify no-op reruns are stable and do not rewrite unchanged output unnecessarily if timestamps drive downstream rebuilds.
-- Keep compiler depfile behavior separate from generator-input tracking.
-- Generated manifests self-regenerate through a Ninja `generator` rule and do not require explicit CLI reruns.
-- All loaded .gn/.gni files are considered manifest input, and every Ninja invocation should automatically rerun gnarl after manifest input change.
-- The direcotry is not cleared before generation.
-- Stale metadata is accepted under the current MVP.
+- Keep compiler depfiles separate from generator-input tracking. Compiler
+  depfiles track source/header prerequisites and rebuild affected objects
+  without rerunning Gnarl unless those files are also graph inputs.
+- Every Ninja invocation must automatically rerun Gnarl when a tracked graph
+  input changes; the regeneration command must use the same source root and
+  build directory as the original generation.
+- Do not clear the build directory, delete user files elsewhere in it, or
+  clean compiler outputs. Stale generated Ninja data will be retained under
+  the current MVP contract.
+- The contract requires graph validation before output writes, but filesystem
+  failures, interrupted-write consistency, and atomic publication are outside
+  its scope.
 
 ## Acceptance criteria
 
 - Editing each relevant description/import/option causes regeneration when required by the contract.
-- A no-change second build does not rebuild unrelated targets.
 - Changing one source rebuilds only its dependent compile/link outputs.
 - A graph-validation failure reports failure before generated output is touched.
-- Generator invocation uses the same source/build roots and tool options as the original generation.
-- The object file outputs remain in the direcotry across multiple invocations
+- Generator invocation uses the same source root and build directory as the
+  original generation.
+- The object file outputs remain in the directory across multiple invocations.
 

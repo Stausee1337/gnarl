@@ -1,19 +1,21 @@
-# Task 2: Define the CLI and output-root contract
+# Task 2: Implement the CLI and output-root contract
 
 ## Objective
 
-Give callers a predictable way to select the source/build directories and ensure all output paths derive from the approved MVP contract.
+Implement the approved CLI and derive all output roots from its required build
+directory argument.
 
 ## Scope
 
-- Add the documented command-line options for selecting source and build/output locations.
+- Implement exactly the documented commands: `gnarl help`,
+  `gnarl gen <build-dir>`, `gnarl --help`, and `gnarl -h`.
 - Resolve and validate roots once, then expose the resulting paths to generation.
 - Keep CLI and graph-validation failures ahead of generated-output writes; defer
   filesystem and interrupted-write guarantees as stated in the MVP contract.
 
 ## Dependencies
 
-- Task 1: Decide the Ninja-output MVP contract.
+- Task 1: Use the approved Ninja-output MVP contract.
 
 ## Concrete files/components
 
@@ -24,35 +26,41 @@ Give callers a predictable way to select the source/build directories and ensure
 
 ## Implementation notes
 
-- Do not infer the output directory from the process working directory if the CLI contract provides an explicit source/build root.
-- Keep source tree paths distinct from build-root, output-root, and generated-file-root paths. Normalize each once and document whether user-provided relative paths resolve against the invocation directory or another base.
-- The existing executable currently accepts no arguments and creates a workspace from `current_path()`. Preserve that behavior only as the documented default, not as an implicit path model.
+- The process working directory is the source root. `<build-dir>` is required,
+  may be host-absolute, and otherwise resolves relative to that working
+  directory. Do not add a source-root option or a default generation command.
+- Require `<build-dir>` not to overlap the source root. If it does, report an
+  error and exit nonzero before writing generated output.
+- Keep source tree paths distinct from `root_build_dir`, `root_out_dir`, and
+  `root_gen_dir`. Normalize the build directory once and derive the latter
+  roots as specified in the contract.
+- The existing executable currently accepts no arguments. Replace that
+  behavior with the approved command contract; do not preserve an implicit
+  default invocation.
 - Validate the complete graph and output mapping before touching generated output.
-  Atomic publication, interrupted writes, crash/power-loss consistency, and
-  filesystem errors are outside the MVP contract.
-- Return stable nonzero exit status and useful diagnostics for invalid CLI
-  usage and analysis/validation errors.
-- Create an error when no subcommand is specified. Point them to the `help` subcommand in the error description.
-- The command line received `<build-dir>` is the value for `root_build_dir`. Compute the values for `root_out_dir` and `root_gen_dir` from `root_build_dir` as specified in the MVP contract.
-- Store the these values in a `BuildConfig` struct.
+  Atomic publication, interrupted-write consistency, and filesystem errors
+  are outside the MVP contract.
+- Invalid CLI usage prints usage and a concise explanation to stderr and exits
+  1. Evaluation and validation errors use source-aware diagnostics and exit
+  nonzero.
+- Missing subcommands and all other unsupported arguments are usage errors;
+  point callers to `gnarl help`.
+- The command-line `<build-dir>` value is `root_build_dir`; derive
+  `root_out_dir` and `root_gen_dir` from it as specified in the MVP contract.
+- Store these values in a `BuildConfig` struct if useful to the implementation.
 
 ### The Command Line Interface
-- Every valid command has the following structure:
-  `<subcommand> [...] [OPTIONS]`
-  - `help` subcommand
-    - Prints a usage consiting of the valid command structure and available subcommands
-  - `gen <build-dir>` subcommand
-    - This command runs gnarl, executing .gn/.gni files, resolving build roots recursively and finally producing a ninja output
-    - `<build-dir>` the value for `root_build_dir`: the directory gnarl writes the ninja output to
-- The `--help` and `-h` switches are also supported
-  - E.g. `$ gnarl -h` would be a valid call to gnarl
-  - Exists only for compatiblity and ease of use
+- `gnarl help` prints usage to stdout and exits 0.
+- `gnarl gen <build-dir>` evaluates and validates the build, then generates
+  output in that build directory.
+- `gnarl --help` and `gnarl -h` print usage to stdout and exit 0.
+- Other unknown commands/options, missing arguments, or extra arguments are
+  usage errors and exit 1.
 
 ## Acceptance criteria
 
-- CLI help/usage and accepted options match the contract from Task 1.
+- CLI help/usage and accepted commands match the approved contract.
 - Root paths are normalized and available to later target mapping and writer components.
 - Invalid CLI usage and graph-validation errors fail before generated output
   is touched.
-- The default invocation remains documented and tested.
 

@@ -6,15 +6,17 @@ Generate valid, deterministic Ninja manifests and commands from the analyzed tar
 
 ## Scope
 
-- Implement root build file and any approved per-target fragments.
+- Emit the top-level `root_build_dir/build.ninja` and one per-target fragment
+  at `root_out_dir/<BUILD_ROOT>/<TARGET>.ninja`, as specified by the contract.
 - Emit compile/archive/link edges from target mapping, effective flags, and link plans.
-- Define centralized compiler, archiver, and linker configuration.
+- Centralize the fixed MVP tool commands (`clang`, `clang++`, and `ar rcs`);
+  do not add tool overrides or cross-compilation.
 - Correctly escape Ninja syntax and shell command arguments as separate layers.
 
 ## Dependencies
 
-- Task 1: Decide the Ninja-output MVP contract.
-- Task 2: Define the CLI and output-root contract.
+- Task 1: Use the approved Ninja-output MVP contract.
+- Task 2: Implement the CLI and output-root contract.
 - Task 3: Preserve target identity and map artifact paths.
 - Task 4: Resolve the supported dependency graph and diagnose cycles.
 - Task 5: Compute effective configurations and compile flags.
@@ -31,14 +33,21 @@ Generate valid, deterministic Ninja manifests and commands from the analyzed tar
 
 - Ninja path escaping and shell quoting solve different problems. Escape manifest paths/variables according to Ninja syntax, then quote each command argument for the shell; do not apply one generic “escape” function to both.
 - Avoid shell concatenation of untrusted or path-containing values. Build argv-like argument lists and serialize them using a tested quoting routine appropriate to the selected shell/tool model.
-- Put tool defaults in one configuration structure, as the original design suggests, but make compiler/linker choices explicit and replaceable. Do not invent a dynamic toolchain system unless Task 1 includes one.
+- Keep the fixed compiler, linker, archive tool, and POSIX `sh` assumptions
+  explicit in one configuration structure if useful. Do not add a dynamic
+  toolchain or environment-based overrides.
 - Emit deterministic rule/edge ordering and stable formatting. Ensure multi-line commands and `$` are handled correctly.
-- Per-target Ninja files beside outputs were proposed without defining include relationships or metadata ownership. Use only the topology approved in Task 1; ensure the root manifest includes every fragment using valid relative paths.
+- The approved topology places target fragments under `root_out_dir`, not
+  beside source targets. The top-level `build.ninja` defines the rules and
+  includes every per-target fragment using valid paths relative to
+  `root_build_dir`.
 - Escape all path/value contexts, including source, output, depfile, include, and response-file content. Reject unsupported values rather than emitting malformed commands.
 - Rebase path is currently implemented in `functions.cc` as `builtin_rebase_path`. Factor it out into `path_io.h/.cc` for rebase functionality to be avialable indepenent of execution context.
-- The shell platform is the POSIX default sh/bash.
+- The shell platform is POSIX `sh`.
 - Response files are not a consideration in this early implementation.
-- Use depfiles for `cc` and `cxx` rules.
+- Use a `<OBJECT>.d` depfile for each `cc`/`cxx` edge, generated with GCC-
+  compatible dependency output (for example, `-MMD -MF <DEPFILE>`) and
+  declared with Ninja's `deps = gcc`.
 - Analysis/validation must complete before generated output is touched. The
   writer consumes a validated plan, has no `Error*` parameter, and reports no
   expected errors. Filesystem errors and interrupted-write consistency are

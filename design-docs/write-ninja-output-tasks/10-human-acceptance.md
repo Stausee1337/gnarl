@@ -1,49 +1,63 @@
-# Task 10: Obtain explicit human acceptance
+# Task 10: Obtain human acceptance of the implementation
 
 ## Objective
 
-Review the implemented behavior against the approved contract and obtain explicit sign-off on remaining scope and compatibility decisions.
+Review the delivered behavior against the approved MVP contract and obtain
+explicit sign-off on implementation quality and documented limitations. This
+is acceptance of the implementation, not a pending approval gate for the
+contract.
 
 ## Scope
 
-- Review generated topology, CLI behavior, supported target/variable matrix, diagnostics, and fixture results.
-- Confirm no implementation silently treats unresolved GN-like semantics as supported.
-- Record accepted limitations and any follow-up work before release/merge.
+- Review generated topology, CLI behavior, supported target/variable matrix,
+  diagnostics, and fixture results against the approved contract.
+- Confirm unsupported GN-like semantics are rejected rather than silently
+  treated as supported.
+- Record accepted implementation limitations and follow-up work before
+  release/merge.
 
 ## Dependencies
 
-- Task 1: Decide the Ninja-output MVP contract.
 - Task 9: Validate generation with fixtures and negative cases.
 
 ## Concrete files/components
 
 - All implementation and validation outputs from Tasks 2–9.
-- The approved MVP contract from Task 1.
+- The approved MVP contract at `design-docs/mvp-contract.md`.
 - A human review record in the project's chosen issue/PR/release process.
 
 ## Implementation notes
 
-- This is a human gate, not an automated checklist that can self-approve.
-- Verify the shared-library decision is reflected consistently in code, tests, and diagnostics.
-- Inspect that `root_build_dir`, `root_out_dir`, and `root_gen_dir` are distinct as specified, and that object paths do not collide.
-- Review link/runtime behavior and config propagation against the contract rather than treating a passing simple fixture as proof of full GN compatibility.
-- Do not describe unsupported targets, toolchains, or variables as implemented.
+- This is a human review of delivered behavior; automated tests cannot
+  self-approve the implementation.
+- Verify unsupported target kinds, including `shared_library`, are rejected
+  consistently with the contract.
+- Inspect that `root_build_dir`, `root_out_dir`, and `root_gen_dir` are
+  distinct as specified, and that object paths do not collide.
+- Review link/runtime behavior and config propagation against the contract
+  rather than treating a passing simple fixture as proof of full GN
+  compatibility.
+- Do not describe unsupported targets, toolchains, or variables as
+  implemented.
 
 ## Acceptance criteria
 
-- A human reviewer explicitly accepts or requests changes to the MVP scope and output topology.
-- Shared-library inclusion or deferral is explicitly confirmed.
-- CLI, regeneration, diagnostics, fixture real-build, and incremental results are reviewed.
-- Known limitations and deferred behavior are documented in the chosen project record.
+- A human reviewer accepts the implementation or requests changes based on
+  its conformance to the approved contract.
+- CLI, regeneration, diagnostics, fixture real-build, and incremental results
+  are reviewed.
+- Known implementation limitations and deferred behavior are documented in
+  the chosen project record.
 
-## Unresolved assumptions
+## Deferred behavior
 
-- Final acceptance belongs to maintainers/reviewers and cannot be inferred by the implementation author.
-- Future expansion to additional target kinds/toolchains remains outside this task unless separately approved.
+- Additional target kinds and toolchains remain outside this MVP unless the
+  contract is changed through a separately reviewed update.
 
 ## Human-review questions
 
-- Does the delivered behavior match the approved MVP contract without silently widening scope?
-- Is the explicit `shared_library` decision acceptable and consistently enforced?
-- Are remaining limitations safe and clear enough for users to rely on the generated build?
-
+- Does the delivered behavior match the approved MVP contract without
+  silently widening scope?
+- Are unsupported cases diagnosed clearly and consistently?
+- Are implementation limitations safe and clear enough for users to rely on
+  the generated build?

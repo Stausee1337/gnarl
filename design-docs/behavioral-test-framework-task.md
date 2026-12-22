@@ -2,7 +2,7 @@
 
 ## Decision
 
-Do not build a general-purpose behavioral-test framework before implementing Ninja output. The roadmap already has a specification gate in Task 1, while behavioral validation is explicitly a later acceptance task depending on graph resolution, flag analysis, Ninja writing, and regeneration.[^1][^2]
+Do not build a general-purpose behavioral-test framework before implementing Ninja output. The MVP contract is approved and is the binding specification for Wave 1; its approval is not a remaining prerequisite. Behavioral validation remains a later acceptance task depending on graph resolution, flag analysis, Ninja writing, and regeneration.[^1][^2]
 
 Implement a **small process/fixture harness before the first end-to-end vertical slice**. Keep the existing lightweight C++ framework for deterministic unit tests; the new harness should cover subprocesses, temporary workspaces, Ninja, generated executables, and filesystem behavior.[^3]
 
@@ -22,7 +22,10 @@ The existing `tests/simple-build` fixture is a useful source fixture with an exe
 - Run `ninja -n` and a real Ninja build.
 - Execute the produced binary and assert its result.
 - Add focused negative checks once the corresponding diagnostics exist.
-- Add regeneration/incremental checks only after Task 8’s policy contradictions are resolved.
+- Add regeneration/incremental checks as Task 8 behavior is implemented. Test
+  contract-specified regeneration and compiler-dependency behavior; stale
+  generated Ninja data is retained, while unchanged-output mtime preservation
+  is out of MVP.
 - Required commands are not skipped when unavailable: starting a missing executable fails
   with an explicit error, and failed Ninja/compiler invocations remain test failures.
 
@@ -30,7 +33,8 @@ The existing `tests/simple-build` fixture is a useful source fixture with an exe
 
 - Replacing `basic/test.h`.
 - A generalized snapshot-testing framework.
-- Encoding unresolved target, toolchain, config, or regeneration semantics.
+- Adding behavior beyond the approved contract's target, toolchain, config, or
+  regeneration scope.
 
 ### Suggested implementation
 
@@ -46,7 +50,8 @@ run_binary(path, expected_exit_code)
 
 ### Dependencies
 
-1. Human approval of Task 1’s MVP contract.[^1]
+1. The approved MVP contract is the binding specification; its approval gate
+   is complete and is not a sequencing prerequisite.[^1]
 2. CLI/output-root and target mapping work from Tasks 2–3.[^7]
 3. Graph/config/link analysis from Tasks 4–6.[^8]
 4. A Ninja writer from Task 7.[^9]
@@ -60,24 +65,29 @@ run_binary(path, expected_exit_code)
 - The first supported fixture can be generated, parsed by `ninja -n`, built, and executed successfully.
 - At least one negative case checks both nonzero status and diagnostic content.
 - Unit tests remain responsible for deterministic writer, escaping, graph, config, and diagnostic logic.
-- The harness does not silently choose unresolved roadmap semantics.
+- The harness does not silently invent behavior outside the approved contract.
 
 ## Recommended sequencing
 
-1. Approve Task 1’s MVP contract.
+1. Implement against Task 1’s approved MVP contract; do not wait for another
+   contract-approval step.
 2. Add unit tests alongside Tasks 3–7.
 3. Implement this thin harness before the first vertical slice.
 4. Use it for Task 9’s dry-run, real-build, executable, negative, and fixture validation.[^2]
-5. Add Task 8 regeneration/incremental coverage only after its explicit-generation versus Ninja-regeneration policy is settled.[^4][^10]
+5. Add Task 8 regeneration/incremental coverage for the explicit and
+   automatic behavior defined by the contract. Do not expect stale generated
+   Ninja data to be cleaned or unchanged-output mtimes to be preserved.[^4][^10]
 6. Require Task 10 human acceptance; automated tests do not establish full GN compatibility.[^11]
 
 ## Open decisions
 
 - Python versus POSIX shell for the harness.
 - Whether to reuse `tests/simple-build` or add a smaller Ninja-output-specific fixture.
-- The exact distinction between explicit `gnarl gen`, Ninja-driven regeneration, and full manifest regeneration.
-- Which unsupported target kinds must error versus be documented as ignored.
-- Whether failure-atomicity tests preserve a previous valid manifest in MVP.
+- How to test the contract's automatic regeneration behavior after Task 8
+  implements it.
+
+Failure-atomicity testing is outside the MVP contract because atomic
+publication and interrupted-write consistency are explicitly out of scope.
 
 ## Confidence assessment
 
@@ -85,14 +95,14 @@ The sequencing recommendation has high confidence because the roadmap explicitly
 
 ## Footnotes
 
-[^1]: `design-docs/write-ninja-output-tasks/01-mvp-contract.md:3-16,31-44`
-[^2]: `design-docs/write-ninja-output-tasks/09-fixtures-and-negative-validation.md:14-49`
+[^1]: `design-docs/write-ninja-output-tasks/01-mvp-contract.md:3-13,25-28`
+[^2]: `design-docs/write-ninja-output-tasks/09-fixtures-and-negative-validation.md:14-56`
 [^3]: `modules/basic/test.h:8-67`; `modules/basic/test.cc:10-49`; `Buildfile:47-56`
-[^4]: `design-docs/write-ninja-output-tasks/08-regeneration-and-incremental-output.md:28-48`
+[^4]: `design-docs/write-ninja-output-tasks/08-regeneration-and-incremental-output.md:31-51`
 [^5]: `tests/simple-build/.gnarl:1-4`; `tests/simple-build/BUILD.gn:1-12`; `tests/simple-build/src/main.cc:1-5`; `tests/simple-build/third_party/foo/BUILD.gn:1-4`
 [^6]: `tests/simple-build/out/build.ninja:3-25`; `tests/simple-build/out/toolchain.ninja:1-33`; `build/gen.py:358-425`
-[^7]: `design-docs/write-ninja-output-tasks/02-cli-and-output-roots.md:13-51`; `design-docs/write-ninja-output-tasks/03-target-identity-and-output-mapping.md:13-41`
-[^8]: `design-docs/write-ninja-output-tasks/04-graph-resolution-and-cycle-diagnostics.md:13-44`; `design-docs/write-ninja-output-tasks/05-effective-configs-and-compile-flags.md:13-49`; `design-docs/write-ninja-output-tasks/06-typed-dependency-and-link-closure.md:13-44`
-[^9]: `design-docs/write-ninja-output-tasks/07-ninja-writer-tools-and-escaping.md:29-49`
-[^10]: `design-docs/mvp-contract.md:109-120`; `design-docs/write-ninja-output.md:91-93`
-[^11]: `design-docs/write-ninja-output-tasks/10-human-acceptance.md:13-16,24-48`
+[^7]: `design-docs/write-ninja-output-tasks/02-cli-and-output-roots.md:13-64`; `design-docs/write-ninja-output-tasks/03-target-identity-and-output-mapping.md:13-70`
+[^8]: `design-docs/write-ninja-output-tasks/04-graph-resolution-and-cycle-diagnostics.md:13-59`; `design-docs/write-ninja-output-tasks/05-effective-configs-and-compile-flags.md:13-63`; `design-docs/write-ninja-output-tasks/06-typed-dependency-and-link-closure.md:13-57`
+[^9]: `design-docs/write-ninja-output-tasks/07-ninja-writer-tools-and-escaping.md:29-65`
+[^10]: `design-docs/mvp-contract.md:238-246`; `design-docs/write-ninja-output-tasks/08-regeneration-and-incremental-output.md:31-51`
+[^11]: `design-docs/write-ninja-output-tasks/10-human-acceptance.md:19-63`

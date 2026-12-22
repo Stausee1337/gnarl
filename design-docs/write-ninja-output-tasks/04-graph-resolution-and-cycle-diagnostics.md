@@ -8,12 +8,14 @@ Build a well-defined graph of target/config relationships, detect cycles, and pr
 
 - Traverse resolved target and config dependencies using node identity from Task 3.
 - Detect target and config cycles with a full path/label trace.
-- Define handling for missing, unsupported, or invalid dependency edges.
+- Enforce the approved edge kinds: `deps`/`public_deps` may reference only
+  `source_set` or `static_library`; `data_deps` may reference any supported
+  target kind.
 - Make traversal deterministic independent of unordered-map iteration order.
 
 ## Dependencies
 
-- Task 1: Decide the Ninja-output MVP contract.
+- Task 1: Use the approved Ninja-output MVP contract.
 - Task 3: Preserve target identity and map artifact paths.
 
 ## Concrete files/components
@@ -27,16 +29,25 @@ Build a well-defined graph of target/config relationships, detect cycles, and pr
 
 - `Builder::resolve_node_tree` resolves pointers across build roots but does not by itself establish that the dependency graph is acyclic.
 - Use explicit visitation state (unseen/visiting/complete) per stable node identity. A back-edge must fail with a cycle chain and relevant source spans; do not recurse indefinitely or silently truncate.
-- Keep dependency-edge classes distinct during analysis. Do not collapse `deps`, `public_deps`, and `data_deps` until their semantics are specified by Task 1.
+- Keep dependency-edge classes distinct during analysis. `deps` and
+  `public_deps` have equivalent build/link and config-propagation behavior;
+  `data_deps` are build-order-only and do not contribute flags or link inputs.
 - Resolve config dependencies separately or as typed edges so config recursion cannot evade cycle checks.
 - Stable ordering is important for repeatable diagnostics and Ninja output; do not rely on `unordered_map` iteration.
-- The existing Builder resolution pass owns final cycle checking.
+- Detect target cycles (including `data_deps`) and config-composition cycles
+  during analysis/validation, before output is written. This validation belongs
+  inside `Builder`.
 - Targets not supported in the MVP contract are caught here and produce "unsupported" errors.
-- Clycle checking fails after the first cycle is encountered.
-- Target labels and, if avialable source spans, are for now sufficient for cross-build-root diagnostics.
-- Config cycles are not supported.
-- The dependecy walker walks a targets `deps` first, then continues with its `public_deps`.
-- Express the neccessary states and relationships within the existing `DependecyNode`s graph.
+- It is sufficient to stop after the first detected cycle, provided its
+  diagnostic identifies the cycle/path and relevant source spans.
+- Target labels and available source spans are sufficient for
+  cross-build-root diagnostics.
+- Config-composition cycles are errors with a cycle/path diagnostic and source
+  spans; do not silently truncate recursive expansion.
+- The target dependency walker visits a target's `deps` before its
+  `public_deps`, preserving each list's order.
+- Express the necessary states and relationships in the existing dependency
+  graph or an analysis representation.
 
 ## Acceptance criteria
 

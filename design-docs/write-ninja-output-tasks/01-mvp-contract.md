@@ -1,15 +1,17 @@
-# Task 1: Decide the Ninja-output MVP contract
+# Task 1: Record the approved Ninja-output MVP contract
 
 ## Objective
 
-Establish the exact supported behavior and artifact topology before implementation. This is a specification gate, not permission to infer disputed behavior from the current design.
+The MVP contract at `design-docs/mvp-contract.md` is approved and is the
+binding specification for Wave 1. This task records that decision for the
+downstream implementation tasks; it is not an outstanding approval gate.
 
 ## Scope
 
-- Define which target types and GN-like variables are in the first usable release.
-- Decide output-directory semantics and where Ninja metadata lives.
-- Define the accepted dependency/configuration semantics and toolchain boundary.
-- Record decisions in an agreed contract before downstream tasks implement them.
+- Use the contract's supported target and variable matrix.
+- Follow its CLI, output-root, and Ninja metadata topology.
+- Follow its dependency, configuration, and fixed-toolchain semantics.
+- Keep downstream task documents aligned with the approved contract.
 
 ## Dependencies
 
@@ -17,9 +19,12 @@ Establish the exact supported behavior and artifact topology before implementati
 
 ## Concrete files/components
 
-- `design-docs/write-ninja-output.md` as the source of the current proposal (reference only; largely outdated; superseeded by these tasks; this task breakdown does not modify it).
-- A human-approved MVP contract at `design-docs/mvp-contract.md`
+- `design-docs/write-ninja-output.md` as a reference to the older proposal only;
+  it is superseded by the approved MVP contract and is not modified here.
+- The approved MVP contract at `design-docs/mvp-contract.md`
 
 ## Implementation notes
-- Wave 1 implementation is explicilty human approved. This MVP contract can go forward to Wave 1 with human approval.
+- The Wave 1 implementation gate is APPROVED. Downstream implementation may
+  proceed against the contract. Any change to its decisions requires a
+  separately reviewed contract update.
 

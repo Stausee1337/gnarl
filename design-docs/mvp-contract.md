@@ -6,9 +6,7 @@ behavior; it does not claim that Ninja generation or the CLI already exists.
 
 ## Wave 1 implementation gate
 
-Wave 1 implementation remains blocked until a separate human review approves
-this MVP contract. The decisions recorded here are pending approval and do not
-constitute approval.
+Wave 1 implementation is explicitly human approved.
 
 ## Repository baseline and boundary
 
@@ -88,16 +86,16 @@ gnarl --help
 gnarl -h
 ```
 
-`gnarl help` prints usage to stdout and exits 0.
-`gnarl --help` and `gnarl -h` print usage to stdout and exit 0 for
-compatibility. Other unknown commands or options, missing arguments, or extra
-arguments are usage errors: print usage and a concise explanation to stderr,
-then exit with status 2. `<build-dir>` is required, is relative to the process
-working directory when not host-absolute, and may be host-absolute. The process
-working directory is the source root (the directory containing `.gnarl`). One
-invocation generates one build directory.
-Evaluation and validation failures print source-aware diagnostics to stderr
-and exit nonzero. Filesystem errors are outside the MVP contract.
+`gnarl help` prints usage to stdout and exits 0. `gnarl --help` and `gnarl -h`
+print usage to stdout and exit 0 for compatibility. Other unknown commands or
+options, missing arguments, or extra arguments are usage errors: print usage
+and a concise explanation to stderr, then exit with status 1. `<build-dir>` is
+required, is relative to the process working directory when not host-absolute,
+and may be host-absolute. The build directory can not overlap the source root.
+The process working directory is the source root (the directory containing
+`.gnarl`). One invocation generates one build directory. Evaluation and
+validation failures print source-aware diagnostics to stderr and exit nonzero.
+Filesystem errors are outside the MVP contract.
 
 Resolve the CLI argument to a normalized host-absolute directory and expose:
 
@@ -235,15 +233,17 @@ span do not create a separate identity.
 
 ## Regeneration and diagnostics
 
-Generation supports both explicit invocation and automatic Ninja
-regeneration. Running `gnarl gen <build-dir>` re-evaluates the source/build
-files and rewrites the generated Ninja graph. The generated manifest has a
-Ninja generator edge so `ninja -C <build-dir>` reruns Gnarl when tracked graph
-inputs change. Tracked inputs include the root `.gnarl`, every evaluated
-`BUILD.gn` and imported file, the generator executable/script, and relevant
-configuration and options. Compiler depfiles separately track source/header
-prerequisites for compile edges; header edits rebuild affected objects without
-rerunning Gnarl unless they are also tracked graph inputs.
+Generation supports both explicit invocation and automatic Ninja regeneration.
+Running `gnarl gen <build-dir>` re-evaluates the source/build files and
+rewrites the generated Ninja graph. The generated manifest has a Ninja
+generator edge so `ninja -C <build-dir>` reruns Gnarl when tracked graph inputs
+change. Tracked inputs include the root `.gnarl`, every evaluated `BUILD.gn`
+and imported file. In case gnarl regenerates, Ninja may rebuild the entire
+graph. This is explicilty allowed within this MVP, mtime perservation or other
+measures to limit the amount of rebuilds after gnarl rewrites are out of MVP.
+Compiler depfiles separately track source/header prerequisites for compile
+edges; header edits rebuild affected objects without rerunning Gnarl unless
+they are also tracked graph inputs.
 
 Unsupported target kinds, build-affecting variables, source extensions,
 dependency types, path/output collisions, and graph cycles must be reported
@@ -253,12 +253,9 @@ The writer consumes the validated plan and does not report expected errors.
 
 ## Human review
 
-The following MVP decisions are recorded pending a separate human review.
-Review status remains unresolved until a human approves the contract.
-
 | Decision needing review | Recorded contract decision | Status |
 | --- | --- | --- |
-| Wave 1 implementation gate | Wave 1 implementation remains blocked until a separate human review approves this MVP contract. | Approved |
+| Wave 1 implementation gate | Wave 1 implementation is explicitly human approved. | Approved |
 | CLI commands and source root | Implement `gnarl help` and `gnarl gen <build-dir>`; source root equals the invocation working directory. | Approved |
 | `deps` versus `public_deps` | Equivalent build/link and transitive public-config behavior; no visibility distinction. | Approved |
 | Source containment | Reject source files outside the canonical source root, including symlink escapes. | Approved |

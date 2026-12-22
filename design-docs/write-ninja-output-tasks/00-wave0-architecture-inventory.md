@@ -1,17 +1,16 @@
 # Wave 0: Architecture inventory for Ninja output
 
-**IMPORTANT:** This is not a design document for agent implementation. It is an
-architecture inventory based on a previous version of the roadmap. It is not
-accurate, but provides good overview over the architecture. When in doubt check
-the MVP contract or the specific task in question.
+**IMPORTANT:** This is an architecture inventory, not a design document for
+agent implementation. It is based on an earlier roadmap and may not accurately
+describe the current code. When in doubt about runtime behavior, follow the
+approved MVP contract.
 
-This inventory records the current implementation surface and likely boundaries for
-the proposed write-Ninja-output work. The MVP contract is **approved**: Task 1
-is a specification gate, and its approval status is contradicted by wording in the
-task breakdown. The numbered task documents and
-`design-docs/mvp-contract.md` are inputs to that decision, not an approved runtime
-contract. This is an implementation handoff describing existing code, gaps, and
-coordination risks; it does not resolve those decisions or define a second contract.
+This inventory records the implementation surface and likely boundaries for
+write-Ninja-output work. The MVP contract at `design-docs/mvp-contract.md` is
+approved and binding for Wave 1. Task 1 records that approval; the remaining
+numbered tasks describe implementation and acceptance work. This inventory
+describes architecture and implementation boundaries, not an alternate
+runtime contract.
 
 ## Current architecture and APIs
 
@@ -120,16 +119,16 @@ not a change to their specified dependencies.
 
 | Task | Likely files/components | Existing gap and boundary |
 | --- | --- | --- |
-| 1. MVP contract | `design-docs/mvp-contract.md` | Approval is outstanding. Resolve the scope and contradictions before downstream tasks treat any target matrix, path rule, dependency behavior, or regeneration policy as binding. |
-| 2. CLI and output roots | `modules/gnarl/gnarl.cc`; `modules/gnarl/workspace.h/.cc`; possibly `modules/basic/getopts.h/.cc`; output-path utilities | Add command parsing and explicit root values. `Workspace::Options` presently carries only `source_dir`; help/usage, generation, and failure-safe publication do not exist. |
-| 3. Target identity and output mapping | `builder.h/.cc`; `build_nodes.h/.cc`; `build_root.h`; `path_io.h/.cc`; new mapping component; `Buildfile` | Establish stable target/config identity and a Builder enumeration contract, then map declaration-relative inputs and collision-free artifacts. Root ownership is in Workspace, not Builder. Mapping also needs explicit containment/traversal policy, not only collision checks. |
+| 1. MVP contract | `design-docs/mvp-contract.md` | Approved. Its target/variable matrix, path rules, dependency behavior, regeneration policy, and output topology bind downstream implementation. |
+| 2. CLI and output roots | `modules/gnarl/gnarl.cc`; `modules/gnarl/workspace.h/.cc`; possibly `modules/basic/getopts.h/.cc`; output-path utilities | Implement the exact command and root contract. `Workspace::Options` presently carries only `source_dir`; CLI parsing and runtime generation do not exist. Graph validation precedes output writes; filesystem write-failure guarantees are out of scope. |
+| 3. Target identity and output mapping | `builder.h/.cc`; `build_nodes.h/.cc`; `build_root.h`; `path_io.h/.cc`; new mapping component; `Buildfile` | Use the contract's normalized build-root/name identity under its fixed implicit toolchain, enumerate targets, and map sources and generated artifacts to the specified `root_out_dir` layout. Root ownership is in Workspace, not Builder. |
 | 4. Graph resolution and cycle diagnostics | `builder.h/.cc`; `build_nodes.h`; `error.h/.cc`; new graph-analysis component; `Buildfile` | Pointer resolution exists, graph visitation/cycle traces and deterministic walk do not. Keep typed edge kinds instead of conflating all pointer lists. |
-| 5. Effective configs and compile flags | `build_nodes.h/.cc`; resolved graph API; `path_io.h/.cc`; new analysis component; `Buildfile` | Parsed flag/config fields exist, but no expansion, precedence, inheritance, source-language selection, or path rebasing for output. The task gives an ordering proposal, but approval and how `deps`/`public_deps` carry config values still need reconciliation. |
-| 6. Typed link/runtime closure | `build_nodes.h`; target identity and graph/config results; new closure component; `Buildfile` | Dependencies are typed lists, but no link-plan abstraction exists. Distinguish source-set object contributions, static archives, shared/runtime boundaries, and unsupported cases. Archive repetition/order and `public_deps` propagation are unresolved across the proposal and task notes. |
-| 7. Ninja writer and tools | new writer/tool files; `modules/gnarl/gnarl.cc`; possibly `modules/basic/format.*`; `Buildfile` | No runtime manifest/command writer exists. Writer should consume prepared roots, mapped artifacts, compile settings, and typed link plans instead of resolving semantics itself. Manifest publication/topology and compile depfile handling must be coordinated with CLI and regeneration work. |
-| 8. Regeneration/incrementality | writer/tool components; `gnarl.cc`; `workspace.h/.cc`; `source_file.h/.cc`; fixtures | Workspace caches evaluated roots/imports, but there is no complete input-dependency inventory or runtime regeneration command. `.gnarl` ownership currently sits in Builder. Automatic regeneration, compiler depfiles, stale-output policy, and safe failed-regeneration publication are distinct decisions. |
+| 5. Effective configs and compile flags | `build_nodes.h/.cc`; resolved graph API; `path_io.h/.cc`; new analysis component; `Buildfile` | Parsed flag/config fields exist, but expansion, precedence, propagation, source-language selection, and path handling remain to be implemented exactly as specified in the contract. |
+| 6. Typed link/runtime closure | `build_nodes.h`; target identity and graph/config results; new closure component; `Buildfile` | Dependencies are typed lists, but no link-plan abstraction exists. Implement the specified source-set object/archive ordering, equivalent `deps`/`public_deps` propagation, and build-order-only `data_deps`; reject unsupported targets and variables. |
+| 7. Ninja writer and tools | new writer/tool files; `modules/gnarl/gnarl.cc`; possibly `modules/basic/format.*`; `Buildfile` | No runtime manifest/command writer exists. The approved topology is a top-level `build.ninja` plus fragments in `root_out_dir`; expected errors are validation errors, while filesystem errors are outside the contract. |
+| 8. Regeneration/incrementality | writer/tool components; `gnarl.cc`; `workspace.h/.cc`; `source_file.h/.cc`; fixtures | Workspace caches evaluated roots/imports, but there is no complete input-dependency inventory or runtime regeneration command. Implement the specified automatic generator edge and separate compiler depfiles. Stale generated Ninja data is retained; unchanged-output mtime preservation is out of MVP. |
 | 9. Fixtures and negative validation | `tests/`; `Buildfile`; fixture build descriptions; runtime output | Existing C++ test executable is registered, but runtime-generation unit/integration, Ninja dry-run/real-build, and negative-contract cases are not established by this architecture. |
-| 10. Human acceptance | project review record | Human sign-off is not an implementation API and must not be inferred from automated test success. |
+| 10. Human acceptance | project review record | Human sign-off on the delivered implementation is not an implementation API and must not be inferred from automated test success; it is separate from the approved contract gate. |
 
 ## Ownership and lifetime constraints
 
@@ -185,21 +184,18 @@ CLI/root config -> target identity/artifact map -> resolved graph
   -> regeneration metadata -> fixtures and acceptance
 ```
 
-The task-4 graph walk proposes target `deps`, then `public_deps`, retaining
-separate edge classes. The current Builder instead resolves `data_deps` first,
-then `deps`, then `public_deps`, and does not promise deterministic root/node
-order. This is a resolution-enumeration difference, not evidence that the two
-edge classes have the same build semantics. Task 1 approval is needed before
-this proposed walk order is treated as behavior.
+The contract defines semantic traversals for `deps`, `public_deps`, and
+`data_deps`; the Builder's current pointer-resolution order does not establish
+their runtime semantics. Implement contract-specified order in deterministic
+analysis rather than relying on current unordered root/node enumeration.
 
 ## Overlap and conflict risks
 
 1. **Builder versus graph-analysis ownership (Tasks 3/4).** Task 3 asks for a
-   Builder target collection API; Task 4 identifies Builder pointer resolution
-   but also calls for a new graph component and says Builder owns final cycle
-   checking. The present code has no cycle check. Assign resolution/enumeration
-   versus graph traversal responsibilities explicitly; avoid concurrent edits
-   to `builder.h/.cc` or duplicate graph state.
+   Builder target collection API, and Task 4 assigns cycle validation to
+   Builder, as required by the contract. The present code has no cycle check.
+   The remaining implementation boundary is how Builder exposes resolved
+   targets to graph traversal without conflating enumeration with validation.
 2. **Node identity versus declaration path (Tasks 3/5).** Both tasks may touch
    `build_nodes.h/.cc`, while Task 3 also touches `BuildRoot`. Decide whether
    identity lives on nodes or in an external record before either adds fields.
@@ -224,62 +220,40 @@ this proposed walk order is treated as behavior.
    silently omits a new component from the normal build.
 7. **CLI/writer publication overlap (Tasks 2/7/8).** The CLI establishes root
    and error behavior; the writer and regeneration work open/write manifests.
-   Define who owns directory creation, staging/atomic replacement, regeneration
-   arguments, and exit diagnostics to avoid conflicting partial-output policies.
-8. **MVP status and topology (Tasks 1/2/3/7).** The draft
-   `mvp-contract.md` and original `write-ninja-output.md` are not approved
-   contracts. The original proposal mentions `shared_library`, per-target
-   Ninja files beside targets, and broad GN variables; the draft narrows
-   target/variable scope and sketches a build-root plus `out`/`gen` topology.
-   Task 1 calls for human approval, while its implementation note says all
-   tasks are already human approved and implementation may proceed. Resolve
-   this status contradiction. The draft's per-target `.ninja` wording and
-   Task 7's root-manifest/fragment language also leave include ownership and
-   metadata topology unsettled; do not infer a choice from this inventory.
-9. **Compile-flag ordering and propagation (Tasks 4/5).** Task 5 proposes
-   target-local flags, then target `configs`, target `public_configs`, then
-   public configs forwarded from dependencies in `deps` order. Its notes also
-   say `public_configs` on a `public_deps` dependency reach direct dependents.
-   The roles/order of `deps` versus `public_deps`, recursive forwarding,
-   config de-duplication, and interactions with dependency traversal are not
-   fully aligned. Preserve declared flag order (do not sort); obtain one
-   approved precedence/propagation rule before implementing or testing it.
-10. **Archive/link order and `public_deps` (Tasks 4/6).** Task 6 rejects
-   treating every dependency alike, requires source-set objects and archives
-   to remain distinct, and warns against deduplicating repeated archive
-   occurrences. It does not settle exact left-to-right archive ordering,
-   repeated-archive policy, how `deps` and `public_deps` propagate link
-   inputs, or the relationship between the task-4 `deps`-then-`public_deps`
-   walk and link order. Agree semantics with config propagation before
-   coding; a deterministic traversal alone does not determine a correct link
-   line.
-11. **Regeneration versus depfiles and publication (Tasks 2/7/8).** The draft
-   says explicit runs rewrite the build directory, while Task 8 asks Ninja
-   to automatically regenerate on changes to loaded `.gn`/`.gni` files,
-   leaves stale metadata accepted, and says not to clear the directory.
-   Task 2/7 also require failures not to publish a misleading partial
-   manifest. Decide generator-input tracking and failed-regeneration
-   publication together, but keep them distinct from compiler depfiles:
-   `cc`/`cxx` depfiles track source/include dependencies of compile edges,
-   whereas a generator depfile or equivalent tracks build descriptions and
-   options that invalidate the manifest. Do not treat either as the other's
-   implementation.
-12. **Output collisions and containment (Tasks 2/3/7).** Task 3 requires
-   collision-free deterministic artifacts, including same-source reuse and
-   same-basename sources, but does not define the collision key or policy for
-   target-name/output-name conflicts. It also mentions traversal prevention
-   for overrides without defining the permitted root. Root normalization,
-   symlink/`..` containment, source-versus-output overlap, and collision
-   diagnostics need coordinated decisions before paths are written; lexical
-   normalization alone may not establish filesystem containment.
-13. **CLI help and publication ownership (Tasks 2/7/8).** Task 2 introduces
-   `help`, `gen <build-dir>`, `--help`/`-h`, invalid-command diagnostics,
-   root validation, and partial-failure behavior, but current `main()` has
-   none of these. Coordinate who owns staging/atomic replacement, directory
-   creation, manifest plus fragment publication, regeneration invocation,
-   and stable exit diagnostics. Keep help/usage parsing independent from
-   writing outputs; one component should own publication policy so CLI,
-   writer, and regeneration code cannot leave inconsistent partial output.
+   The contract fixes the topology and requires validation before writes, but
+   does not promise atomic replacement or interrupted-write consistency.
+   Assign directory creation and manifest-write ownership without adding
+   stronger publication guarantees.
+8. **MVP status and topology (Tasks 1/2/3/7).** The MVP contract is approved
+   and binding. It selects a top-level
+   `build.ninja`, per-target fragments under `root_out_dir`, a closed target
+   and variable schema, and rejects `shared_library`. These choices are
+   resolved; the older proposal is not an alternate source of semantics.
+9. **Compile-flag ordering and propagation (Tasks 4/5).** The contract fixes
+   target config order, nested-config expansion, dependency propagation,
+   config de-duplication, and direct flag ordering. Implement those rules
+   exactly; do not retain the older ordering proposal.
+10. **Archive/link order and dependency semantics (Tasks 4/6).** The contract
+   fixes `deps`/`public_deps` equivalence, `data_deps` build-order-only
+   behavior, source-set object inputs, archive order, and link-flag
+   propagation. These are resolved and should not remain open questions.
+11. **Regeneration, depfiles, and publication (Tasks 2/7/8).** The contract
+   requires explicit and automatic regeneration, lists tracked graph inputs,
+   and defines compiler depfiles separately. Validation precedes output
+   writes; atomic publication and interrupted-write consistency are out of
+   scope. Stale generated Ninja data is retained, while unchanged-output
+   mtime preservation/no-op optimization is out of MVP.
+12. **Output collisions and containment (Tasks 2/3/7).** The contract defines
+   canonical source-root containment for sources, exact generated paths, and
+   detection of duplicate generated paths, file/directory prefix conflicts,
+   and source-to-object collisions. A build directory overlapping the source
+   root is prohibited, so generated output cannot overlap source/build
+   descriptions through that layout.
+13. **CLI and write ownership (Tasks 2/7/8).** The contract fixes commands,
+   root derivation, usage-error status, the manifest topology, and the
+   validation-before-write boundary. Directory-creation and writer API
+   ownership remain implementation choices; do not promise atomic
+   publication or filesystem-error handling beyond the contract.
 14. **Testing and acceptance (Tasks 9/10).** A successful C++ unit build does
    not prove generated Ninja validity or a real fixture build. Keep generation
    tests, `ninja -n`, real fixture execution, and human acceptance as distinct

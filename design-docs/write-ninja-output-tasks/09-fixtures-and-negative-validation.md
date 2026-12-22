@@ -13,7 +13,7 @@ Prove generated builds work end-to-end and that unsupported or invalid inputs fa
 
 ## Dependencies
 
-- Task 1: Decide the Ninja-output MVP contract.
+- Task 1: Use the approved Ninja-output MVP contract.
 - Task 4: Resolve the supported dependency graph and diagnose cycles.
 - Task 5: Compute effective configurations and compile flags.
 - Task 6: Plan typed link and runtime dependency closure.
@@ -34,10 +34,17 @@ Prove generated builds work end-to-end and that unsupported or invalid inputs fa
 - Dry-run validation must verify planned commands and dependency graph without claiming the project compiled successfully.
 - Real-build validation should produce and run a small executable, then verify its expected observable result.
 - Negative cases should assert both failure status and diagnostic substance, not merely that the process exits.
-- Include fixtures for two targets compiling the same source, same-basename sources in different directories, source-set object propagation, config order, archive order, cycle traces, and the agreed shared-library decision.
-- Run regeneration/no-op and single-source incremental scenarios; record expected rebuilt outputs.
+- Include fixtures for two targets compiling the same source, same-basename
+  sources in different directories, source-set object propagation, config
+  order, archive order, cycle traces, and rejection of unsupported targets
+  such as `shared_library`.
+- Run explicit/automatic regeneration and single-source compiler-dependency
+  scenarios; assert only contract-specified behavior. Regeneration may rebuild
+  the entire graph, and unchanged-output mtime preservation is out of MVP.
 - Compiler/linker/Ninja is available in test environments.
-- `tests/simple-build` is the canonical compatibility fixture
+- Prefer a minimal fixture containing only constructs supported by the
+  approved MVP contract; do not assume an existing compatibility fixture is
+  within that closed schema.
 
 ## Acceptance criteria
 
@@ -46,5 +53,6 @@ Prove generated builds work end-to-end and that unsupported or invalid inputs fa
 - Negative tests cover unsupported targets, collision errors, and graph cycles with actionable diagnostics.
 - Regeneration and incremental checks match Task 8's contract.
 - The standard repository Ninja build still compiles the project.
-- A build consisting of only supported constructs (`tests/simple-build`) must result in a binary producing the correct result
+- A build consisting only of supported constructs must result in a binary
+  producing the expected result.
 
