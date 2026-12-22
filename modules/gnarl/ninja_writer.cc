@@ -1,9 +1,12 @@
 #include "gnarl/ninja_writer.h"
 
+#include <fstream>
 #include <filesystem>
 #include <map>
+#include <ostream>
 #include <set>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace gnarl {
@@ -11,8 +14,215 @@ namespace {
 
 namespace fs = std::filesystem;
 
+struct NinjaTools final {
+    std::string_view c_compiler = "clang";
+    std::string_view cxx_compiler = "clang++";
+    std::string_view archiver = "ar";
+};
+
+constexpr NinjaTools kMvpTools;
+
 std::string relative_to_build_dir(const std::string& path, const fs::path& build_dir) {
     return fs::path(path).lexically_relative(build_dir).generic_string();
+}
+
+std::string escape_ninja_path(std::string_view path) {
+    std::string escaped;
+    escaped.reserve(path.size());
+    for (char character : path) {
+        switch (character) {
+            case '$':
+                escaped += "$$";
+                break;
+            case ' ':
+                escaped += "$ ";
+                break;
+            case ':':
+                escaped += "$:";
+                break;
+            default:
+                escaped += character;
+                break;
+        }
+    }
+    return escaped;
+}
+
+std::string escape_ninja_value(std::string_view value) {
+    std::string escaped;
+    escaped.reserve(value.size());
+    for (char character : value) {
+        if (character == '$')
+            escaped += "$$";
+        else
+            escaped += character;
+    }
+    return escaped;
+}
+
+std::string shell_quote(std::string_view argument) {
+    std::string quoted = "'";
+    for (char character : argument) {
+        if (character == '\'')
+            quoted += "'\\''";
+        else
+            quoted += character;
+    }
+    quoted += '\'';
+    return quoted;
+}
+
+std::string shell_arguments(const std::vector<std::string>& arguments) {
+    std::string result;
+    for (const std::string& argument : arguments) {
+        if (!result.empty())
+            result += ' ';
+        result += shell_quote(argument);
+    }
+    return result;
+}
+
+std::vector<std::string> compile_arguments(const CompileSettings& settings) {
+    std::vector<std::string> arguments = settings.cflags;
+    for (const std::string& define : settings.defines)
+        arguments.push_back("-D" + define);
+    for (const std::string& include_dir : settings.include_dirs)
+        arguments.push_back("-I" + include_dir);
+    return arguments;
+}
+
+std::vector<std::string> linker_directory_arguments(
+    const std::vector<std::string>& directories) {
+    std::vector<std::string> arguments;
+    arguments.reserve(directories.size());
+    for (const std::string& directory : directories)
+        arguments.push_back("-L" + directory);
+    return arguments;
+}
+
+std::vector<std::string> linker_library_arguments(
+    const std::vector<std::string>& libraries) {
+    std::vector<std::string> arguments;
+    arguments.reserve(libraries.size());
+    for (const std::string& library : libraries)
+        arguments.push_back("-l" + library);
+    return arguments;
+}
+
+std::ofstream open_output(const fs::path& path) {
+    fs::create_directories(path.parent_path());
+    std::ofstream output;
+    output.exceptions(std::ios::failbit | std::ios::badbit);
+    output.open(path);
+    return output;
+}
+
+void write_top_level(const NinjaWriterPlan& plan) {
+    const fs::path manifest_path(plan.manifest_path);
+    std::ofstream output = open_output(manifest_path);
+    output << "ninja_required_version = 1.10\n\n"
+           << "rule gnarl_cc\n"
+           << "  command = " << kMvpTools.c_compiler
+           << " $flags -MMD -MF $depfile_arg -MQ $object_arg -c $source_arg -o $object_arg\n"
+           << "  depfile = $depfile\n"
+           << "  deps = gcc\n"
+           << "  description = CC $object\n\n"
+           << "rule gnarl_cxx\n"
+           << "  command = " << kMvpTools.cxx_compiler
+           << " $flags -MMD -MF $depfile_arg -MQ $object_arg -c $source_arg -o $object_arg\n"
+           << "  depfile = $depfile\n"
+           << "  deps = gcc\n"
+           << "  description = CXX $object\n\n"
+           << "rule gnarl_archive\n"
+           << "  command = " << kMvpTools.archiver
+           << " rcs $output_arg $input_args\n"
+           << "  description = AR $out\n\n"
+           << "rule gnarl_link\n"
+           << "  command = " << kMvpTools.cxx_compiler
+           << " $ldflags_args $input_args $libs_args -o $output_arg\n"
+           << "  description = LINK $out\n\n";
+
+    for (const NinjaTargetPlan& target : plan.targets)
+        output << "subninja " << escape_ninja_path(target.fragment_path) << '\n';
+
+    output << "\nbuild all: phony";
+    for (const std::string& path : plan.all_outputs)
+        output << ' ' << escape_ninja_path(path);
+    output << "\ndefault all\n";
+}
+
+void write_compile_edge(std::ostream& output, const NinjaCompileEdge& edge) {
+    const bool is_c = edge.language == SourceLanguage::C;
+    output << "build " << escape_ninja_path(edge.object_path) << ": "
+           << (is_c ? "gnarl_cc " : "gnarl_cxx ")
+           << escape_ninja_path(edge.source_path);
+    if (!edge.order_only_paths.empty()) {
+        output << " ||";
+        for (const std::string& path : edge.order_only_paths)
+            output << ' ' << escape_ninja_path(path);
+    }
+    output << '\n'
+           << "  object = " << escape_ninja_value(edge.object_path) << '\n'
+           << "  object_arg = " << escape_ninja_value(shell_quote(edge.object_path)) << '\n'
+           << "  source_arg = " << escape_ninja_value(shell_quote(edge.source_path)) << '\n'
+           << "  depfile = " << escape_ninja_path(edge.depfile_path) << '\n'
+           << "  depfile_arg = " << escape_ninja_value(shell_quote(edge.depfile_path)) << '\n'
+           << "  flags = "
+           << escape_ninja_value(shell_arguments(compile_arguments(edge.settings))) << "\n\n";
+}
+
+void write_archive_edge(const NinjaTargetPlan& target, std::ostream& output) {
+    output << "build " << escape_ninja_path(*target.artifact_path) << ": gnarl_archive";
+    for (const std::string& path : target.object_paths)
+        output << ' ' << escape_ninja_path(path);
+    if (!target.archive_order_only_paths.empty()) {
+        output << " ||";
+        for (const std::string& path : target.archive_order_only_paths)
+            output << ' ' << escape_ninja_path(path);
+    }
+    output << '\n'
+           << "  output_arg = "
+           << escape_ninja_value(shell_quote(*target.artifact_path)) << '\n'
+           << "  input_args = "
+           << escape_ninja_value(shell_arguments(target.object_paths)) << "\n\n";
+}
+
+void write_executable_edge(const NinjaTargetPlan& target, std::ostream& output) {
+    output << "build " << escape_ninja_path(*target.artifact_path) << ": gnarl_link";
+    for (const std::string& path : target.executable_inputs)
+        output << ' ' << escape_ninja_path(path);
+    if (!target.executable_order_only_paths.empty()) {
+        output << " ||";
+        for (const std::string& path : target.executable_order_only_paths)
+            output << ' ' << escape_ninja_path(path);
+    }
+
+    std::vector<std::string> ldflags_args = target.ldflags;
+    std::vector<std::string> library_dirs = linker_directory_arguments(target.lib_dirs);
+    ldflags_args.insert(ldflags_args.end(), library_dirs.begin(), library_dirs.end());
+    output << '\n'
+           << "  output_arg = "
+           << escape_ninja_value(shell_quote(*target.artifact_path)) << '\n'
+           << "  ldflags_args = " << escape_ninja_value(shell_arguments(ldflags_args)) << '\n'
+           << "  input_args = "
+           << escape_ninja_value(shell_arguments(target.executable_inputs)) << '\n'
+           << "  libs_args = "
+           << escape_ninja_value(shell_arguments(linker_library_arguments(target.libs)))
+           << "\n\n";
+}
+
+void write_fragment(const NinjaTargetPlan& target, const fs::path& build_dir) {
+    const fs::path fragment_path = build_dir / target.fragment_path;
+    std::ofstream output = open_output(fragment_path);
+    for (const NinjaCompileEdge& edge : target.compile_edges)
+        write_compile_edge(output, edge);
+
+    if (!target.artifact_path)
+        return;
+    if (target.kind == TargetNode::StaticLibrary)
+        write_archive_edge(target, output);
+    else if (target.kind == TargetNode::Executable)
+        write_executable_edge(target, output);
 }
 
 std::vector<std::string> target_outputs(const PlannedTarget& target) {
@@ -133,6 +343,14 @@ NinjaWriterPlan create_ninja_writer_plan(
     }
 
     return plan;
+}
+
+void write_ninja_files(const NinjaWriterPlan& plan) {
+    const fs::path manifest_path(plan.manifest_path);
+    const fs::path build_dir = manifest_path.parent_path();
+    for (const NinjaTargetPlan& target : plan.targets)
+        write_fragment(target, build_dir);
+    write_top_level(plan);
 }
 
 }

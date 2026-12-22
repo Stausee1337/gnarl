@@ -4,6 +4,8 @@
 
 #include "gnarl/builder.h"
 #include "gnarl/error.h"
+#include "gnarl/ninja_writer.h"
+#include "gnarl/target_output.h"
 #include "gnarl/workspace.h"
 
 namespace gnarl {
@@ -125,6 +127,19 @@ void run_generation(const BuildConfig& build_config, const std::filesystem::path
         std::optional<Builder> maybe_builder = Builder::initialize(&error);
         if (!error.has_error()) {
             maybe_builder->resolve_node_tree("//", &error);
+        }
+        if (!error.has_error()) {
+            std::optional<TargetOutputPlan> outputs =
+                map_target_outputs(*maybe_builder, &error);
+            if (outputs) {
+                std::optional<TypedDependencyPlan> dependencies =
+                    create_typed_dependency_plan(*maybe_builder, *outputs, &error);
+                if (dependencies) {
+                    NinjaWriterPlan plan = create_ninja_writer_plan(
+                        *outputs, *maybe_builder->effective_configs(), *dependencies);
+                    write_ninja_files(plan);
+                }
+            }
         }
     }
 
