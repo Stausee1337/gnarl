@@ -30,6 +30,11 @@ struct DeclaredPath final {
     Span span;
 };
 
+struct DeclaredVariable final {
+    std::string name;
+    Span span;
+};
+
 class DependencyNode {
 public:
     virtual ~DependencyNode() = default;
@@ -161,6 +166,10 @@ public:
     const CommonFlags& flags() const { return m_flags; }
     CommonFlags& flags() { return m_flags; }
 
+    const std::vector<DeclaredVariable>& declared_variables() const {
+        return m_declared_variables;
+    }
+
     const UniqueLabelList<ConfigNode>& configs() const { return m_configs; }
     UniqueLabelList<ConfigNode>& configs() { return m_configs; }
 
@@ -177,6 +186,7 @@ private:
     CommonFlags m_flags;
     UniqueLabelList<ConfigNode> m_configs;
     std::vector<std::string> m_visibility;
+    std::vector<DeclaredVariable> m_declared_variables;
 };
 
 class TargetNode final : public DependencyNode {
@@ -221,6 +231,10 @@ public:
     const CommonFlags& flags() const { return m_flags; }
     CommonFlags& flags() { return m_flags; }
 
+    const std::vector<DeclaredVariable>& declared_variables() const {
+        return m_declared_variables;
+    }
+
     const CommonDeps& deps() const { return m_deps; }
     CommonDeps& deps() { return m_deps; }
 
@@ -250,6 +264,7 @@ private:
     CommonDeps m_deps;
     DependentConfigs m_dependent_configs;
     GeneralVars m_general;
+    std::vector<DeclaredVariable> m_declared_variables;
 };
 
 std::unique_ptr<ConfigNode> parse_config_node(

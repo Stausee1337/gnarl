@@ -9,6 +9,7 @@
 #include "gnarl/scope.h"
 #include "gnarl/label_pointer.h"
 #include "gnarl/build_nodes.h"
+#include "gnarl/effective_configs.h"
 #include "gnarl/graph_resolution.h"
 
 namespace gnarl {
@@ -28,6 +29,9 @@ public:
     std::vector<const ConfigNode*> config_nodes() const;
     const ResolvedBuildGraph* graph() const {
         return m_graph ? &*m_graph : nullptr;
+    }
+    const EffectiveConfigPlan* effective_configs() const {
+        return m_effective_configs ? &*m_effective_configs : nullptr;
     }
     const Workspace& workspace() const { return *m_workspace; }
 
@@ -69,6 +73,7 @@ private:
     std::unique_ptr<BaseNode> m_dotfile_body;
     Workspace* m_workspace;
     std::optional<ResolvedBuildGraph> m_graph;
+    std::optional<EffectiveConfigPlan> m_effective_configs;
 };
 
 }

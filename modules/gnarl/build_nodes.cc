@@ -43,6 +43,17 @@ bool reject_unsupported_path_variables(Scope* scope, Span origin, Error* error) 
     return true;
 }
 
+std::vector<DeclaredVariable> declared_variables(Scope* scope, Span origin) {
+    std::vector<DeclaredVariable> variables;
+    for (const auto& [name, value] : scope->get_values()) {
+        variables.push_back({
+            .name = std::string(name),
+            .span = value.origin() ? *value.origin() : origin,
+        });
+    }
+    return variables;
+}
+
 }
 
 ConfigNode* DependencyNode::as_config_node() {
@@ -71,6 +82,7 @@ std::unique_ptr<ConfigNode> parse_config_node(
     auto node = std::make_unique<ConfigNode>(
         std::string(label), Path(build_root->path()), origin);
 
+    node->m_declared_variables = declared_variables(scope, origin);
     if (!reject_unsupported_path_variables(scope, origin, error))
         return nullptr;
     if (!parse_from_scope(&node->m_flags, scope, origin, error))
@@ -107,6 +119,7 @@ std::unique_ptr<TargetNode> parse_target_node(
     auto node = std::make_unique<TargetNode>(
         type, std::string(label), Path(build_root->path()), origin);
 
+    node->m_declared_variables = declared_variables(scope, origin);
     if (!reject_unsupported_path_variables(scope, origin, error))
         return nullptr;
     if (!parse_from_scope(&node->m_deps, scope, origin, error))
