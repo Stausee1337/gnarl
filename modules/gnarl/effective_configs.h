@@ -23,10 +23,19 @@ struct CompileSettings final {
     std::vector<std::string> include_dirs;
 };
 
+struct EffectiveLinkSettings final {
+    std::string config_label;
+    std::vector<std::string> ldflags;
+    std::vector<std::string> lib_dirs;
+    std::vector<std::string> libs;
+};
+
 struct EffectiveTargetSettings final {
     // Borrowed from the Builder's Workspace.
     const TargetNode* target;
     std::vector<std::string> config_labels;
+    std::vector<EffectiveLinkSettings> config_link_settings;
+    EffectiveLinkSettings direct_link_settings;
     std::vector<std::string> cflags;
     std::vector<std::string> cflags_c;
     std::vector<std::string> cflags_cc;

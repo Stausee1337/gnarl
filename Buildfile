@@ -26,6 +26,7 @@ static_library(
         'modules/gnarl/builder.cc',
         'modules/gnarl/build_nodes.cc',
         'modules/gnarl/target_output.cc',
+        'modules/gnarl/link_plan.cc',
         'modules/gnarl/graph_resolution.cc',
         'modules/gnarl/effective_configs.cc',
         'modules/gnarl/conversions.cc',

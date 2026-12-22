@@ -161,6 +161,13 @@ std::optional<EffectiveConfigPlan> EffectiveConfigPlan::create(
         EffectiveTargetSettings settings{
             .target = target_entry.target,
             .config_labels = {},
+            .config_link_settings = {},
+            .direct_link_settings = {
+                .config_label = {},
+                .ldflags = {},
+                .lib_dirs = {},
+                .libs = {},
+            },
             .cflags = {},
             .cflags_c = {},
             .cflags_cc = {},
@@ -183,7 +190,22 @@ std::optional<EffectiveConfigPlan> EffectiveConfigPlan::create(
                     return false;
             }
             settings.config_labels.push_back(label);
-            return append_flags(&settings, config->flags(), source_root, error);
+            if (!append_flags(&settings, config->flags(), source_root, error))
+                return false;
+            EffectiveLinkSettings link_settings{
+                .config_label = label,
+                .ldflags = config->flags().ldflags,
+                .lib_dirs = {},
+                .libs = config->flags().libs,
+            };
+            if (!append_paths(
+                    link_settings.lib_dirs,
+                    config->flags().resolved_lib_dirs,
+                    source_root,
+                    error))
+                return false;
+            settings.config_link_settings.push_back(std::move(link_settings));
+            return true;
         };
 
         auto append_config_edges = [&](ResolvedBuildGraph::TargetConfigEdgeKind kind) {
@@ -235,6 +257,14 @@ std::optional<EffectiveConfigPlan> EffectiveConfigPlan::create(
         }
 
         if (!append_flags(&settings, target_entry.target->flags(), source_root, error))
+            return std::nullopt;
+        settings.direct_link_settings.ldflags = target_entry.target->flags().ldflags;
+        settings.direct_link_settings.libs = target_entry.target->flags().libs;
+        if (!append_paths(
+                settings.direct_link_settings.lib_dirs,
+                target_entry.target->flags().resolved_lib_dirs,
+                source_root,
+                error))
             return std::nullopt;
         plan.m_targets.push_back(std::move(settings));
     }
