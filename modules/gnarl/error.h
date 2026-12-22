@@ -3,6 +3,7 @@
 #define GNARL_ERROR_H_
 
 #include <memory>
+#include <cstdio>
 #include <string>
 #include <vector>
 
@@ -62,8 +63,10 @@ public:
     }
 
     void print_to_stdout() const;
+    void print_to_stderr() const;
 
 private:
+    void print(FILE* stream) const;
     void capture_source_context();
 
     struct Data {

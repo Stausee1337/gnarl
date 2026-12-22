@@ -44,16 +44,25 @@ void Error::capture_source_context() {
 }
 
 void Error::print_to_stdout() const {
+    print(stdout);
+}
+
+void Error::print_to_stderr() const {
+    print(stderr);
+}
+
+void Error::print(FILE* stream) const {
     DCHECK(has_error());
+    basic::Formatter formatter(stream);
 
     if (data->source_path.empty()) {
-        basic::print("ERROR: {}\n", message());
+        basic::format(formatter, "ERROR: {}\n", message());
         if (help().size())
-            basic::print("{}\n", help());
+            basic::format(formatter, "{}\n", help());
         return;
     }
 
-    basic::print("ERROR at {}:{}:{}: {}\n",
+    basic::format(formatter, "ERROR at {}:{}:{}: {}\n",
             data->source_path,
             position().lineno(),
             position().column(),
@@ -61,7 +70,7 @@ void Error::print_to_stdout() const {
     );
 
     std::string_view source = data->source_line;
-    basic::print("{}\n", source);
+    basic::format(formatter, "{}\n", source);
 
     size_t offset = position().column() - 1;
     if (data->spans.size()) {
@@ -69,13 +78,13 @@ void Error::print_to_stdout() const {
             ? data->spans[0].end().column() - position().column() - 1
             : source.length() - position().column();
 
-        basic::print("{:>$}{:->$}\n", "^", offset, "", length);
+        basic::format(formatter, "{:>$}{:->$}\n", "^", offset, "", length);
     } else {
-        basic::print("{:>$}\n", "^", offset);
+        basic::format(formatter, "{:>$}\n", "^", offset);
     }
 
     if (help().size())
-        basic::print("{}\n", help());
+        basic::format(formatter, "{}\n", help());
 
     // TODO: print suberrors
 }
