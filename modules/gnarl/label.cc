@@ -5,6 +5,55 @@
 #include "gnarl/scope.h"
 
 namespace gnarl {
+namespace {
+
+bool source_root_depth(PathView path, size_t* depth) {
+    PathParser parser = path.components();
+    PathParser::Component component;
+    if (!parser.advance(component) || component.kind != PathParser::Component::SourceDir)
+        return false;
+    size_t result = 0;
+    while (parser.advance(component)) {
+        if (component.kind == PathParser::Component::ParentDir) {
+            if (result == 0)
+                return false;
+            --result;
+        } else if (component.kind == PathParser::Component::Normal) {
+            ++result;
+        } else {
+            return false;
+        }
+    }
+    *depth = result;
+    return true;
+}
+
+bool label_path_escapes_source_root(PathView path, PathView declaration_root) {
+    size_t depth = 0;
+    if (path.is_absolute() && !path.is_source_absolute()) {
+        return false;
+    }
+    if (!path.is_source_absolute() && !source_root_depth(declaration_root, &depth)) {
+        return true;
+    }
+
+    PathParser parser = path.components();
+    PathParser::Component component;
+    if (path.is_source_absolute())
+        parser.advance(component);
+    while (parser.advance(component)) {
+        if (component.kind == PathParser::Component::ParentDir) {
+            if (depth == 0)
+                return true;
+            --depth;
+        } else if (component.kind == PathParser::Component::Normal) {
+            ++depth;
+        }
+    }
+    return false;
+}
+
+}
 
 Path Label::declaration_root(const Scope& scope) {
     BuildRoot* build_root = scope.get_build_root();
@@ -53,9 +102,21 @@ std::optional<Label> Label::parse(
     }
 
     Path normalized_declaration_root = resolve_unique(declaration_root, "");
+    if (label_path_escapes_source_root(parsed_path, normalized_declaration_root)) {
+        *error = Error(origin,
+                       "Invalid label '" + std::string(path) + "'",
+                       "The build root escapes the source root");
+        return std::nullopt;
+    }
     Path target_root = is_local
         ? normalized_declaration_root
         : resolve_unique(parsed_path, normalized_declaration_root);
+    if (!target_root.is_source_absolute()) {
+        *error = Error(origin,
+                       "Invalid label '" + std::string(path) + "'",
+                       "The build root must be within the source root");
+        return std::nullopt;
+    }
 
     return Label(
         origin,

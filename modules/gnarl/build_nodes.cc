@@ -1,6 +1,49 @@
 #include "gnarl/build_nodes.h"
+#include "gnarl/build_root.h"
 
 namespace gnarl {
+namespace {
+
+bool parse_resolved_paths(
+    std::vector<DeclaredPath>* out,
+    const Value* value,
+    Scope* scope,
+    Span origin,
+    Error* error) {
+    if (!value)
+        return true;
+    if (!value->typeck(Value::Kind::List, error, origin))
+        return false;
+
+    std::vector<DeclaredPath> paths;
+    paths.reserve(value->as_list().size());
+    for (const Value& item : value->as_list()) {
+        if (!item.typeck(Value::Kind::String, error, origin))
+            return false;
+        Span span = item.origin() ? *item.origin() : origin;
+        paths.push_back({
+            .path = resolve_unique(item.as_string(), scope->file().path().parent()),
+            .span = span,
+        });
+    }
+    *out = std::move(paths);
+    return true;
+}
+
+bool reject_unsupported_path_variables(Scope* scope, Span origin, Error* error) {
+    const Scope::ValueMap values = scope->get_values();
+    for (std::string_view name : {"inputs", "output_name", "output_extension"}) {
+        auto found = values.find(name);
+        if (found == values.end())
+            continue;
+        Span span = found->second.origin() ? *found->second.origin() : origin;
+        *error = Error(span, "Unsupported variable '" + std::string(name) + "'");
+        return false;
+    }
+    return true;
+}
+
+}
 
 ConfigNode* DependencyNode::as_config_node() {
     return nullptr;
@@ -23,13 +66,31 @@ std::unique_ptr<ConfigNode> parse_config_node(
     Scope* scope,
     Span origin,
     Error* error) {
-    auto node = std::make_unique<ConfigNode>(std::string(label), origin);
+    BuildRoot* build_root = scope->get_build_root();
+    DCHECK(build_root);
+    auto node = std::make_unique<ConfigNode>(
+        std::string(label), Path(build_root->path()), origin);
 
+    if (!reject_unsupported_path_variables(scope, origin, error))
+        return nullptr;
     if (!parse_from_scope(&node->m_flags, scope, origin, error))
         return nullptr;
     if (!parse_optional(&node->m_configs, scope->get_value("configs"), origin, error, scope))
         return nullptr;
     if (!parse_optional(&node->m_visibility, scope->get_value("visibility"), origin, error))
+        return nullptr;
+    if (!parse_resolved_paths(
+            &node->m_flags.resolved_include_dirs,
+            scope->get_value("include_dirs"),
+            scope,
+            origin,
+            error)
+        || !parse_resolved_paths(
+            &node->m_flags.resolved_lib_dirs,
+            scope->get_value("lib_dirs"),
+            scope,
+            origin,
+            error))
         return nullptr;
 
     return node;
@@ -41,13 +102,25 @@ std::unique_ptr<TargetNode> parse_target_node(
     Scope* scope,
     Span origin,
     Error* error) {
-    auto node = std::make_unique<TargetNode>(type, std::string(label), origin);
+    BuildRoot* build_root = scope->get_build_root();
+    DCHECK(build_root);
+    auto node = std::make_unique<TargetNode>(
+        type, std::string(label), Path(build_root->path()), origin);
 
+    if (!reject_unsupported_path_variables(scope, origin, error))
+        return nullptr;
     if (!parse_from_scope(&node->m_deps, scope, origin, error))
         return nullptr;
     if (!parse_from_scope(&node->m_dependent_configs, scope, origin, error))
         return nullptr;
     if (!parse_from_scope(&node->m_general, scope, origin, error))
+        return nullptr;
+    if (!parse_resolved_paths(
+            &node->m_general.resolved_sources,
+            scope->get_value("sources"),
+            scope,
+            origin,
+            error))
         return nullptr;
 
     switch (type) {
@@ -108,6 +181,19 @@ std::unique_ptr<TargetNode> parse_target_node(
                 return nullptr;
             break;
     }
+    if (!parse_resolved_paths(
+            &node->m_flags.resolved_include_dirs,
+            scope->get_value("include_dirs"),
+            scope,
+            origin,
+            error)
+        || !parse_resolved_paths(
+            &node->m_flags.resolved_lib_dirs,
+            scope->get_value("lib_dirs"),
+            scope,
+            origin,
+            error))
+        return nullptr;
 
     return node;
 }

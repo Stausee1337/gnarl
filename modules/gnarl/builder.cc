@@ -1,5 +1,6 @@
 #include <type_traits>
 #include <unordered_set>
+#include <algorithm>
 
 #include "gnarl/builder.h"
 #include "gnarl/build_nodes.h"
@@ -33,9 +34,41 @@ std::optional<Builder> Builder::initialize(Error* error) {
 
     owned_scope->merge_into(globals, Scope::MergeOptions{}, Span(), error);
 
-    return Builder(std::move(source_file), std::move(body));
+    return Builder(
+        Workspace::current(), std::move(source_file), std::move(body));
 }
 
+std::vector<const TargetNode*> Builder::target_nodes() const {
+    std::vector<const TargetNode*> targets;
+    for (const auto& [root_path, root] : m_workspace->build_roots()) {
+        (void)root_path;
+        for (const auto& [name, node] : root->nodes()) {
+            (void)name;
+            if (const TargetNode* target = node->as_target_node())
+                targets.push_back(target);
+        }
+    }
+    std::sort(targets.begin(), targets.end(), [](const auto* lhs, const auto* rhs) {
+        return lhs->identity().canonical_label < rhs->identity().canonical_label;
+    });
+    return targets;
+}
+
+std::vector<const ConfigNode*> Builder::config_nodes() const {
+    std::vector<const ConfigNode*> configs;
+    for (const auto& [root_path, root] : m_workspace->build_roots()) {
+        (void)root_path;
+        for (const auto& [name, node] : root->nodes()) {
+            (void)name;
+            if (const ConfigNode* config = node->as_config_node())
+                configs.push_back(config);
+        }
+    }
+    std::sort(configs.begin(), configs.end(), [](const auto* lhs, const auto* rhs) {
+        return lhs->identity().canonical_label < rhs->identity().canonical_label;
+    });
+    return configs;
+}
 
 template<typename T>
 bool Builder::resolve_pointer(LabelPointer<T>& pointer, BuildRoot& root, Error* error) {

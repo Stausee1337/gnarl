@@ -9,6 +9,28 @@
 #include "gnarl/path_io.h"
 
 namespace gnarl {
+namespace {
+
+bool valid_source_root_path(PathView path) {
+    PathParser parser = path.components();
+    PathParser::Component component;
+    if (!parser.advance(component) || component.kind != PathParser::Component::SourceDir)
+        return false;
+
+    size_t depth = 0;
+    while (parser.advance(component)) {
+        if (component.kind == PathParser::Component::ParentDir) {
+            if (depth == 0)
+                return false;
+            --depth;
+        } else if (component.kind == PathParser::Component::Normal) {
+            ++depth;
+        }
+    }
+    return true;
+}
+
+}
 
 Workspace::Workspace(Workspace::Options options)
     : m_source_dir(options.source_dir),
@@ -83,8 +105,12 @@ const Scope* Workspace::import_from(const Scope* scope, PathView path, Span orig
 
 BuildRoot* Workspace::get_or_load_build_root(PathView path, Span origin, Error* error) {
     DCHECK(path.is_source_absolute());
+    if (!valid_source_root_path(path)) {
+        *error = Error(origin, "Invalid build root", "The build root escapes the source root");
+        return nullptr;
+    }
 
-    Path build_root_path = Path(path);
+    Path build_root_path = resolve_unique(path, "");
     Path build_root_file_path = build_root_path + "BUILD.gn";
 
     auto cached = m_build_root_cache.find(build_root_path);

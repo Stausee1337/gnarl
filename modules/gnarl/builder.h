@@ -3,6 +3,7 @@
 
 #include <deque>
 #include <variant>
+#include <vector>
 
 #include "gnarl/error.h"
 #include "gnarl/scope.h"
@@ -12,6 +13,7 @@
 namespace gnarl {
 
 class BuildRoot;
+class Workspace;
 
 class Builder final {
 public:
@@ -19,14 +21,24 @@ public:
 
     void resolve_node_tree(PathView root, Error* error);
 
+    // Builder and returned nodes borrow the Workspace; keep it alive while using
+    // these APIs or their results. Results are ordered by canonical label.
+    std::vector<const TargetNode*> target_nodes() const;
+    std::vector<const ConfigNode*> config_nodes() const;
+    const Workspace& workspace() const { return *m_workspace; }
+
 private:
     using DeferredLabelPointer = std::variant<
         LabelPointer<ConfigNode>*,
         LabelPointer<TargetNode>*>;
 
-    Builder(std::unique_ptr<SourceFile> dotfile_file, std::unique_ptr<BaseNode> dotfile_body)
+    Builder(
+        Workspace* workspace,
+        std::unique_ptr<SourceFile> dotfile_file,
+        std::unique_ptr<BaseNode> dotfile_body)
         : m_dotfile_file(std::move(dotfile_file)),
-          m_dotfile_body(std::move(dotfile_body))
+          m_dotfile_body(std::move(dotfile_body)),
+          m_workspace(workspace)
     {}
 
 
@@ -51,6 +63,7 @@ private:
 
     std::unique_ptr<SourceFile> m_dotfile_file;
     std::unique_ptr<BaseNode> m_dotfile_body;
+    Workspace* m_workspace;
 };
 
 }

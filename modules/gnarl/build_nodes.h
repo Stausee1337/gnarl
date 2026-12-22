@@ -8,12 +8,27 @@
 #include "gnarl/error.h"
 #include "gnarl/lexer.h"
 #include "gnarl/label_pointer.h"
+#include "gnarl/path_io.h"
 #include "gnarl/scope.h"
 
 namespace gnarl {
 
 class ConfigNode;
 class TargetNode;
+
+struct NodeIdentity final {
+    static constexpr std::string_view kMvpToolchain = "mvp";
+
+    Path build_root;
+    std::string name;
+    std::string toolchain = std::string(kMvpToolchain);
+    std::string canonical_label;
+};
+
+struct DeclaredPath final {
+    Path path;
+    Span span;
+};
 
 class DependencyNode {
 public:
@@ -23,16 +38,25 @@ public:
     virtual TargetNode* as_target_node();
 
     const std::string& label() const { return m_label; }
+    const NodeIdentity& identity() const { return m_identity; }
     const Span& span() const { return m_span; }
 
 protected:
-    DependencyNode(std::string label, Span span)
+    DependencyNode(std::string label, Path build_root, Span span)
         : m_label(std::move(label)),
           m_span(span)
-    {}
+    {
+        m_identity.build_root = std::move(build_root);
+        m_identity.name = m_label;
+        m_identity.canonical_label = std::string(m_identity.build_root.string())
+            + ":" + m_label;
+        if (m_identity.build_root.string() == "//")
+            m_identity.canonical_label = "//:" + m_label;
+    }
 
 private:
     std::string m_label;
+    NodeIdentity m_identity;
     Span m_span;
 };
 
@@ -45,9 +69,11 @@ struct CommonFlags final {
     std::vector<std::string> cflags_objcc;
     std::vector<std::string> defines;
     std::vector<std::string> include_dirs;
+    std::vector<DeclaredPath> resolved_include_dirs;
     std::vector<std::string> inputs;
     std::vector<std::string> ldflags;
     std::vector<std::string> lib_dirs;
+    std::vector<DeclaredPath> resolved_lib_dirs;
     std::vector<std::string> libs;
     std::vector<std::string> precompiled_header;
     std::vector<std::string> precompiled_source;
@@ -79,6 +105,7 @@ struct GeneralVars final {
     std::string output_name;
     std::vector<std::string> public_;
     std::vector<std::string> sources;
+    std::vector<DeclaredPath> resolved_sources;
     std::vector<std::string> visibility;
 };
 
@@ -125,8 +152,8 @@ struct GroupVars final {
 
 class ConfigNode final : public DependencyNode {
 public:
-    ConfigNode(std::string label, Span span)
-        : DependencyNode(std::move(label), span)
+    ConfigNode(std::string label, Path build_root, Span span)
+        : DependencyNode(std::move(label), std::move(build_root), span)
     {}
 
     ConfigNode* as_config_node() override;
@@ -167,8 +194,8 @@ public:
         StaticLibrary,
     };
 
-    TargetNode(Type type, std::string label, Span span)
-        : DependencyNode(std::move(label), span),
+    TargetNode(Type type, std::string label, Path build_root, Span span)
+        : DependencyNode(std::move(label), std::move(build_root), span),
           m_type(type)
     {}
 
