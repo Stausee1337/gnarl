@@ -15,7 +15,6 @@ class Workspace;
 struct NinjaCompileEdge final {
     std::string source_path;
     std::string object_path;
-    std::string depfile_path;
     SourceLanguage language;
     CompileSettings settings;
     std::vector<std::string> order_only_paths;

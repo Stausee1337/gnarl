@@ -76,6 +76,11 @@ def run():
     assert actual_generated == expected_fragments, (actual_generated, expected_fragments)
 
     manifest = (BUILD / "build.ninja").read_text(encoding="utf-8")
+    assert "command = clang $flags -MMD -MF $out.d -MQ $out -c $in -o $out" in manifest
+    assert "command = clang++ $flags -MMD -MF $out.d -MQ $out -c $in -o $out" in manifest
+    assert "depfile = $out.d" in manifest
+    assert "command = ar rcs $out $in" in manifest
+    assert "command = clang++ $ldflags $in $libs -o $out" in manifest
     assert_contains_in_order(
         manifest,
         (
@@ -95,16 +100,15 @@ def run():
         "out/libfoundation.a out/src/shared.shared.o out/one/shared.same.o "
         "out/two/shared.same.o || out/src/data.tool.o"
     ) in app_fragment
-    assert "input_args = 'out/src/app.main.o' 'out/libcore.a' 'out/libfoundation.a' " \
-        "'out/src/shared.shared.o' 'out/one/shared.same.o' 'out/two/shared.same.o'" \
-        in app_fragment
-    assert "out/src/data.tool.o" not in app_fragment.split("input_args =", 1)[1]
+    assert "ldflags = '-Wl,--as-needed' '-nostdlib++' '-L" in app_fragment
+    assert "libs = '-lm'" in app_fragment
+    assert "input_args =" not in app_fragment
+    assert "output_arg =" not in app_fragment
     assert_contains_in_order(
         app_fragment,
         (
-            "ldflags_args = '-Wl,--as-needed' '-nostdlib++' '-L",
-            "input_args =",
-            "libs_args = '-lm'",
+            "ldflags = '-Wl,--as-needed' '-nostdlib++' '-L",
+            "libs = '-lm'",
         ),
     )
     assert "build out/app: gnarl_link" in app_fragment
@@ -125,7 +129,22 @@ def run():
         "out/src/foundation.foundation.o out/libfoundation.a " \
         "out/src/shared.shared.o out/one/shared.same.o out/two/shared.same.o" \
         in core_fragment
-    assert "input_args = 'out/src/core.core.o'" in core_fragment
+    assert "input_args =" not in core_fragment
+    assert "output_arg =" not in core_fragment
+
+    for generated_fragment in (BUILD / "out").glob("*.ninja"):
+        fragment = generated_fragment.read_text(encoding="utf-8")
+        for redundant_binding in (
+            "object_arg =",
+            "source_arg =",
+            "depfile_arg =",
+            "output_arg =",
+            "input_args =",
+        ):
+            assert redundant_binding not in fragment, (
+                redundant_binding,
+                generated_fragment,
+            )
 
     shared_fragment = (BUILD / "out" / "shared.ninja").read_text(encoding="utf-8")
     shared_cc = shared_fragment.split("build out/src/shared.shared.o:", 1)[1].split(
@@ -215,6 +234,17 @@ def run():
     assert explicit.stdout == ""
     assert explicit.stderr == ""
     assert stale.read_text(encoding="utf-8") == "retain generated data\n"
+
+    special_source = WORK / "ninja writer source"
+    special_build = WORK / "ninja writer build $'"
+    shutil.copytree(ROOT / "tests" / "fixtures" / "ninja_writer", special_source)
+    special_generation = run_command([CLI, "gen", special_build], cwd=special_source)
+    special_generation.assert_exit_code(0)
+    special_object = "out/source space/objects.odd$#colon:name'file.o"
+    special_build_result = run_ninja_build(special_build, targets=(special_object,))
+    special_build_result.assert_exit_code(0)
+    assert (special_build / special_object).is_file()
+
     print("Gnarl MVP positive subprocess tests passed")
 
 

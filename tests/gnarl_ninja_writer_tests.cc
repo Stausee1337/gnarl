@@ -4,6 +4,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "basic/test.h"
 #include "gnarl/builder.h"
@@ -110,16 +111,17 @@ TEST(NinjaWriterEmitsValidatedTargetTopologyAndStablePlans) {
     ASSERT(manifest.find("../ninja_writer/.gnarl") != std::string::npos);
     ASSERT(manifest.find("../ninja_writer/BUILD.gn") != std::string::npos);
     ASSERT(manifest.find("../ninja_writer/sub/BUILD.gn") != std::string::npos);
-    ASSERT(manifest.find("command = cc $flags -MMD -MF $depfile_arg -MQ "
-                         "$object_arg -c $source_arg -o $object_arg")
+    ASSERT(manifest.find("command = cc $flags -MMD -MF $out.d -MQ $out -c $in -o $out")
            != std::string::npos);
-    ASSERT(manifest.find("command = c++ $flags -MMD -MF $depfile_arg -MQ "
-                         "$object_arg -c $source_arg -o $object_arg")
+    ASSERT(manifest.find("command = c++ $flags -MMD -MF $out.d -MQ $out -c $in -o $out")
            != std::string::npos);
-    ASSERT(manifest.find("command = ar rcs $output_arg $input_args")
+    ASSERT(manifest.find("depfile = $out.d") != std::string::npos);
+    ASSERT(manifest.find("command = ar rcs $out $in") != std::string::npos);
+    ASSERT(manifest.find("command = c++ $ldflags $in $libs -o $out")
            != std::string::npos);
-    ASSERT(manifest.find("command = c++ $ldflags_args $input_args $libs_args -o $output_arg")
-           != std::string::npos);
+    for (const std::string_view binding :
+         {"object_arg =", "source_arg =", "depfile_arg =", "output_arg =", "input_args ="})
+        ASSERT(manifest.find(binding) == std::string::npos);
     ASSERT(manifest.find("subninja out/app.ninja\n") != std::string::npos);
     ASSERT(manifest.find("subninja out/archive.ninja\n") != std::string::npos);
     ASSERT(manifest.find("subninja out/data_tool.ninja\n") != std::string::npos);
@@ -135,14 +137,18 @@ TEST(NinjaWriterEmitsValidatedTargetTopologyAndStablePlans) {
     ASSERT(archive.find("build out/libarchive.a: gnarl_archive out/archive.archive.o || "
                         "out/source$ space/objects.odd$$#colon$:name'file.o")
            != std::string::npos);
+    ASSERT(archive.find("input_args =") == std::string::npos);
+    ASSERT(archive.find("output_arg =") == std::string::npos);
     const std::string app = read_file(fixture.build_dir() / "out/app.ninja");
     ASSERT(app.find("build out/app: gnarl_link out/app.main.o "
                     "out/source$ space/objects.odd$$#colon$:name'file.o "
                     "out/libarchive.a out/sub/nested.nested.o || "
                     "out/data_tool.data_tool.o out/data_tool")
            != std::string::npos);
-    ASSERT(app.find("  ldflags_args = '-Wl,flag;literal$$HOME'") != std::string::npos);
-    ASSERT(app.find("  libs_args = '-lm'") != std::string::npos);
+    ASSERT(app.find("  ldflags = '-Wl,flag;literal$$HOME'") != std::string::npos);
+    ASSERT(app.find("  libs = '-lm'") != std::string::npos);
+    ASSERT(app.find("  input_args =") == std::string::npos);
+    ASSERT(app.find("  output_arg =") == std::string::npos);
 
     const fs::path fragment_path = fixture.build_dir() / "out/objects.ninja";
     const std::string first_fragment = read_file(fragment_path);
@@ -150,9 +156,9 @@ TEST(NinjaWriterEmitsValidatedTargetTopologyAndStablePlans) {
                                "gnarl_cxx ../ninja_writer/source$ space/"
                                "odd$$#colon$:name'file.cc")
            != std::string::npos);
-    ASSERT(first_fragment.find("source_arg = '../ninja_writer/source space/"
-                               "odd$$#colon:name'\\''file.cc'")
-           != std::string::npos);
+    ASSERT(first_fragment.find("  source_arg =") == std::string::npos);
+    ASSERT(first_fragment.find("  object_arg =") == std::string::npos);
+    ASSERT(first_fragment.find("  depfile_arg =") == std::string::npos);
     ASSERT(first_fragment.find("'-DVALUE=one two;$$HOME:literal'\\'''")
            != std::string::npos);
     ASSERT(first_fragment.find("'-DFEATURE=space value'") != std::string::npos);
@@ -177,9 +183,10 @@ TEST(NinjaWriterKeepsCompilerDepfilesSeparateFromGeneratorInputs) {
 
     const std::string objects = read_file(fixture.build_dir() / "out/objects.ninja");
     ASSERT(objects.find("depfile = out/source$ space/objects.odd$$#colon$:name'file.o.d")
-           != std::string::npos);
-    ASSERT(objects.find(
-               "depfile_arg = 'out/source space/objects.odd$$#colon:name'\\''file.o.d'")
-           != std::string::npos);
+           == std::string::npos);
+    ASSERT(objects.find("depfile_arg =") == std::string::npos);
+    ASSERT(objects.find("command = clang++ $flags -MMD -MF $out.d -MQ $out -c $in -o $out")
+           == std::string::npos);
+    ASSERT(manifest.find("depfile = $out.d") != std::string::npos);
     return true;
 }

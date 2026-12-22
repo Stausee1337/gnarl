@@ -129,23 +129,23 @@ void write_top_level(const NinjaWriterPlan& plan) {
            << "  description = Regenerating build.ninja\n\n"
            << "rule gnarl_cc\n"
            << "  command = " << kMvpTools.c_compiler
-           << " $flags -MMD -MF $depfile_arg -MQ $object_arg -c $source_arg -o $object_arg\n"
-           << "  depfile = $depfile\n"
+           << " $flags -MMD -MF $out.d -MQ $out -c $in -o $out\n"
+           << "  depfile = $out.d\n"
            << "  deps = gcc\n"
-           << "  description = CC $object\n\n"
+           << "  description = CC $out\n\n"
            << "rule gnarl_cxx\n"
            << "  command = " << kMvpTools.cxx_compiler
-           << " $flags -MMD -MF $depfile_arg -MQ $object_arg -c $source_arg -o $object_arg\n"
-           << "  depfile = $depfile\n"
+           << " $flags -MMD -MF $out.d -MQ $out -c $in -o $out\n"
+           << "  depfile = $out.d\n"
            << "  deps = gcc\n"
-           << "  description = CXX $object\n\n"
+           << "  description = CXX $out\n\n"
            << "rule gnarl_archive\n"
            << "  command = " << kMvpTools.archiver
-           << " rcs $output_arg $input_args\n"
+           << " rcs $out $in\n"
            << "  description = AR $out\n\n"
            << "rule gnarl_link\n"
            << "  command = " << kMvpTools.cxx_compiler
-           << " $ldflags_args $input_args $libs_args -o $output_arg\n"
+           << " $ldflags $in $libs -o $out\n"
            << "  description = LINK $out\n\n";
 
     for (const NinjaTargetPlan& target : plan.targets)
@@ -173,11 +173,6 @@ void write_compile_edge(std::ostream& output, const NinjaCompileEdge& edge) {
             output << ' ' << escape_ninja_path(path);
     }
     output << '\n'
-           << "  object = " << escape_ninja_value(edge.object_path) << '\n'
-           << "  object_arg = " << escape_ninja_value(shell_quote(edge.object_path)) << '\n'
-           << "  source_arg = " << escape_ninja_value(shell_quote(edge.source_path)) << '\n'
-           << "  depfile = " << escape_ninja_path(edge.depfile_path) << '\n'
-           << "  depfile_arg = " << escape_ninja_value(shell_quote(edge.depfile_path)) << '\n'
            << "  flags = "
            << escape_ninja_value(shell_arguments(compile_arguments(edge.settings))) << "\n\n";
 }
@@ -191,11 +186,7 @@ void write_archive_edge(const NinjaTargetPlan& target, std::ostream& output) {
         for (const std::string& path : target.archive_order_only_paths)
             output << ' ' << escape_ninja_path(path);
     }
-    output << '\n'
-           << "  output_arg = "
-           << escape_ninja_value(shell_quote(*target.artifact_path)) << '\n'
-           << "  input_args = "
-           << escape_ninja_value(shell_arguments(target.object_paths)) << "\n\n";
+    output << '\n';
 }
 
 void write_executable_edge(const NinjaTargetPlan& target, std::ostream& output) {
@@ -212,12 +203,8 @@ void write_executable_edge(const NinjaTargetPlan& target, std::ostream& output) 
     std::vector<std::string> library_dirs = linker_directory_arguments(target.lib_dirs);
     ldflags_args.insert(ldflags_args.end(), library_dirs.begin(), library_dirs.end());
     output << '\n'
-           << "  output_arg = "
-           << escape_ninja_value(shell_quote(*target.artifact_path)) << '\n'
-           << "  ldflags_args = " << escape_ninja_value(shell_arguments(ldflags_args)) << '\n'
-           << "  input_args = "
-           << escape_ninja_value(shell_arguments(target.executable_inputs)) << '\n'
-           << "  libs_args = "
+           << "  ldflags = " << escape_ninja_value(shell_arguments(ldflags_args)) << '\n'
+           << "  libs = "
            << escape_ninja_value(shell_arguments(linker_library_arguments(target.libs)))
            << "\n\n";
 }
@@ -284,7 +271,6 @@ NinjaWriterPlan create_ninja_writer_plan(
             ninja_target.compile_edges.push_back({
                 .source_path = std::move(source_path),
                 .object_path = object_path,
-                .depfile_path = object_path + ".d",
                 .language = unit.language,
                 .settings = settings.compile_settings(unit.language),
                 .order_only_paths = {},
