@@ -15,8 +15,8 @@ namespace {
 namespace fs = std::filesystem;
 
 struct NinjaTools final {
-    std::string_view c_compiler = "clang";
-    std::string_view cxx_compiler = "clang++";
+    std::string_view c_compiler = "cc";
+    std::string_view cxx_compiler = "c++";
     std::string_view archiver = "ar";
 };
 

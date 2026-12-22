@@ -110,8 +110,15 @@ TEST(NinjaWriterEmitsValidatedTargetTopologyAndStablePlans) {
     ASSERT(manifest.find("../ninja_writer/.gnarl") != std::string::npos);
     ASSERT(manifest.find("../ninja_writer/BUILD.gn") != std::string::npos);
     ASSERT(manifest.find("../ninja_writer/sub/BUILD.gn") != std::string::npos);
-    ASSERT(manifest.find("command = clang++ $flags -MMD -MF $depfile_arg -MQ "
+    ASSERT(manifest.find("command = cc $flags -MMD -MF $depfile_arg -MQ "
                          "$object_arg -c $source_arg -o $object_arg")
+           != std::string::npos);
+    ASSERT(manifest.find("command = c++ $flags -MMD -MF $depfile_arg -MQ "
+                         "$object_arg -c $source_arg -o $object_arg")
+           != std::string::npos);
+    ASSERT(manifest.find("command = ar rcs $output_arg $input_args")
+           != std::string::npos);
+    ASSERT(manifest.find("command = c++ $ldflags_args $input_args $libs_args -o $output_arg")
            != std::string::npos);
     ASSERT(manifest.find("subninja out/app.ninja\n") != std::string::npos);
     ASSERT(manifest.find("subninja out/archive.ninja\n") != std::string::npos);
