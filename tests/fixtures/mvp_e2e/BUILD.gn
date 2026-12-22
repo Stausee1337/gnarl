@@ -1,0 +1,66 @@
+import("build_settings.gn")
+
+config("common") {
+  cflags = ["-DORDER_A=1"]
+  cflags_c = ["-DC_ONLY=1"]
+  cflags_cc = ["-DCC_ONLY=1"]
+  include_dirs = ["include"]
+  ldflags = ["-Wl,--as-needed"]
+  lib_dirs = ["lib"]
+  libs = ["m"]
+}
+
+config("nested") {
+  configs = [":common"]
+  cflags = ["-DORDER_B=1"]
+}
+
+config("exported") {
+  configs = [":nested"]
+  defines = ["PUBLIC_VALUE=3"]
+}
+
+config("private") {
+  defines = ["PRIVATE_VALUE=2"]
+}
+
+source_set("shared") {
+  sources = [
+    "src/shared.cc",
+    "src/shared.h",
+    "one/same.c",
+    "two/same.c",
+  ]
+  public_configs = [":exported"]
+  cflags = ["-DORDER_C=1"]
+}
+
+source_set("plain_left") {
+  sources = ["src/plain.cc"]
+}
+
+source_set("plain_right") {
+  sources = ["src/plain.cc"]
+}
+
+source_set("data") {
+  sources = ["src/tool.c"]
+}
+
+static_library("foundation") {
+  sources = ["src/foundation.c"]
+}
+
+static_library("core") {
+  sources = ["src/core.c"]
+  deps = [":foundation", ":shared"]
+}
+
+executable("app") {
+  sources = ["src/main.cc"]
+  configs = [":private"]
+  deps = [":core"]
+  data_deps = [":data"]
+  cflags = ["-DORDER_D=1"]
+  ldflags = ["-nostdlib++"]
+}
