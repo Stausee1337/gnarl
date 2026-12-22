@@ -50,9 +50,6 @@ private:
     std::vector<size_t> m_lines;
 };
 
-std::string read_entire_file(const char* filename, Error* error);
-void write_file(const char* filename, std::string_view data, Error* error);
-
 }
 
 #endif // GNARL_INPUT_FILE_H_

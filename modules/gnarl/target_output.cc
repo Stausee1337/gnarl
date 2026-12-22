@@ -64,19 +64,23 @@ bool build_root_relative_path(
     return true;
 }
 
-fs::path host_path(const Path& path, const fs::path& source_root) {
-    if (path.is_source_absolute())
-        return source_root / std::string(path.string().substr(2));
-    return fs::path(path.string());
-}
-
 bool validate_source(
     const DeclaredPath& declared,
-    const fs::path& source_root,
+    const PathAccess& path_access,
     CanonicalSource* canonical,
     fs::path* relative,
     Error* error) {
-    const fs::path unresolved = host_path(declared.path, source_root);
+    std::optional<ResolvedPath> resolved_path =
+        path_access.resolve(declared.path, "//", declared.span, error);
+    if (!resolved_path) {
+        if (error->has_error() && error->message().find("escapes") != std::string::npos) {
+            *error = Error(declared.span, "Source path escapes the canonical source root");
+        }
+        return false;
+    }
+
+    const fs::path source_root = path_access.source_root();
+    const fs::path unresolved = resolved_path->host;
     std::error_code ec;
     fs::path resolved = fs::canonical(unresolved, ec);
     if (ec) {
@@ -180,15 +184,9 @@ bool add_generated_file(
 std::optional<TargetOutputPlan> map_target_outputs(const Builder& builder, Error* error) {
     const Workspace& workspace = builder.workspace();
     const BuildConfig& config = workspace.build_config();
-    const fs::path root_build_dir = fs::path(config.root_build_dir).lexically_normal();
-    const fs::path root_out_dir = fs::path(config.root_out_dir).lexically_normal();
-    const fs::path root_gen_dir = fs::path(config.root_gen_dir).lexically_normal();
-    std::error_code ec;
-    const fs::path source_root = fs::canonical(workspace.source_dir().c_str(), ec);
-    if (ec) {
-        *error = Error("Could not resolve canonical source root");
-        return std::nullopt;
-    }
+    const fs::path root_build_dir = config.root_build_dir.lexically_normal();
+    const fs::path root_out_dir = config.root_out_dir.lexically_normal();
+    const fs::path root_gen_dir = config.root_gen_dir.lexically_normal();
     if (!root_build_dir.is_absolute() || !root_out_dir.is_absolute()
         || !root_gen_dir.is_absolute()) {
         *error = Error("Build output directories must be absolute paths");
@@ -251,7 +249,8 @@ std::optional<TargetOutputPlan> map_target_outputs(const Builder& builder, Error
         for (const DeclaredPath& declared : target->general().resolved_sources) {
             CanonicalSource source;
             fs::path relative_source;
-            if (!validate_source(declared, source_root, &source, &relative_source, error))
+            if (!validate_source(
+                    declared, workspace.path_access(), &source, &relative_source, error))
                 return std::nullopt;
             if (!target_sources.insert(source.path.string()).second) {
                 *error = Error(
@@ -320,6 +319,7 @@ std::optional<TargetOutputPlan> map_target_outputs(const Builder& builder, Error
     for (const auto& [path_string, is_directory] : generated_files) {
         if (is_directory)
             continue;
+        std::error_code ec;
         fs::path generated = fs::weakly_canonical(path_string, ec);
         if (ec) {
             *error = Error("Could not normalize generated output path '" + path_string + "'");

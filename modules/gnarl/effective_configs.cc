@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <array>
-#include <filesystem>
 #include <string_view>
 #include <unordered_map>
 #include <unordered_set>
@@ -12,8 +11,6 @@
 
 namespace gnarl {
 namespace {
-
-namespace fs = std::filesystem;
 
 bool validate_variables(
     const std::vector<DeclaredVariable>& variables,
@@ -52,23 +49,16 @@ bool validate_target_variables(const TargetNode& target, Error* error) {
     return true;
 }
 
-std::string resolved_host_path(const Path& path, const fs::path& source_root, Error* error,
-                               const Span& span) {
-    fs::path unresolved;
-    if (path.is_source_absolute())
-        unresolved = source_root / std::string(path.string().substr(2));
-    else
-        unresolved = fs::path(path.string());
-
-    std::error_code ec;
-    fs::path resolved = fs::weakly_canonical(unresolved, ec);
-    if (ec) {
-        *error = Error(
-            span,
-            "Could not resolve directory path '" + std::string(path.string()) + "'");
+std::string resolved_host_path(
+    const Path& path,
+    const PathAccess& path_access,
+    Error* error,
+    const Span& span) {
+    std::optional<ResolvedPath> resolved =
+        path_access.resolve(path, "//", span, error);
+    if (!resolved)
         return {};
-    }
-    return resolved.string();
+    return resolved->host.string();
 }
 
 void append_values(std::vector<std::string>& destination, const std::vector<std::string>& source) {
@@ -78,10 +68,10 @@ void append_values(std::vector<std::string>& destination, const std::vector<std:
 bool append_paths(
     std::vector<std::string>& destination,
     const std::vector<DeclaredPath>& source,
-    const fs::path& source_root,
+    const PathAccess& path_access,
     Error* error) {
     for (const DeclaredPath& path : source) {
-        std::string resolved = resolved_host_path(path.path, source_root, error, path.span);
+        std::string resolved = resolved_host_path(path.path, path_access, error, path.span);
         if (error->has_error())
             return false;
         destination.push_back(std::move(resolved));
@@ -92,7 +82,7 @@ bool append_paths(
 bool append_flags(
     EffectiveTargetSettings* settings,
     const CommonFlags& flags,
-    const fs::path& source_root,
+    const PathAccess& path_access,
     Error* error) {
     append_values(settings->cflags, flags.cflags);
     append_values(settings->cflags_c, flags.cflags_c);
@@ -101,8 +91,8 @@ bool append_flags(
     append_values(settings->ldflags, flags.ldflags);
     append_values(settings->libs, flags.libs);
     return append_paths(
-               settings->include_dirs, flags.resolved_include_dirs, source_root, error)
-        && append_paths(settings->lib_dirs, flags.resolved_lib_dirs, source_root, error);
+               settings->include_dirs, flags.resolved_include_dirs, path_access, error)
+        && append_paths(settings->lib_dirs, flags.resolved_lib_dirs, path_access, error);
 }
 
 }
@@ -149,13 +139,6 @@ std::optional<EffectiveConfigPlan> EffectiveConfigPlan::create(
     for (const ResolvedBuildGraph::TargetEntry& entry : graph.targets())
         targets.emplace(entry.target, &entry);
 
-    std::error_code ec;
-    const fs::path source_root = fs::canonical(workspace.source_dir().c_str(), ec);
-    if (ec) {
-        *error = Error("Could not resolve canonical source root");
-        return std::nullopt;
-    }
-
     EffectiveConfigPlan plan;
     plan.m_targets.reserve(graph.targets().size());
 
@@ -192,7 +175,7 @@ std::optional<EffectiveConfigPlan> EffectiveConfigPlan::create(
                     return false;
             }
             settings.config_labels.push_back(label);
-            if (!append_flags(&settings, config->flags(), source_root, error))
+            if (!append_flags(&settings, config->flags(), workspace.path_access(), error))
                 return false;
             EffectiveLinkSettings link_settings{
                 .config_label = label,
@@ -203,7 +186,7 @@ std::optional<EffectiveConfigPlan> EffectiveConfigPlan::create(
             if (!append_paths(
                     link_settings.lib_dirs,
                     config->flags().resolved_lib_dirs,
-                    source_root,
+                    workspace.path_access(),
                     error))
                 return false;
             settings.config_link_settings.push_back(std::move(link_settings));
@@ -258,14 +241,15 @@ std::optional<EffectiveConfigPlan> EffectiveConfigPlan::create(
             }
         }
 
-        if (!append_flags(&settings, target_entry.target->flags(), source_root, error))
+        if (!append_flags(
+                &settings, target_entry.target->flags(), workspace.path_access(), error))
             return std::nullopt;
         settings.direct_link_settings.ldflags = target_entry.target->flags().ldflags;
         settings.direct_link_settings.libs = target_entry.target->flags().libs;
         if (!append_paths(
                 settings.direct_link_settings.lib_dirs,
                 target_entry.target->flags().resolved_lib_dirs,
-                source_root,
+                workspace.path_access(),
                 error))
             return std::nullopt;
         plan.m_targets.push_back(std::move(settings));

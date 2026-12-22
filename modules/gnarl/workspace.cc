@@ -34,14 +34,15 @@ bool valid_source_root_path(PathView path) {
 
 Workspace::Workspace(Workspace::Options options)
     : m_source_dir(options.source_dir),
+    m_path_access(std::filesystem::path(options.source_dir)),
     m_build_config(std::move(options.build_config)) {
     m_globals = std::make_unique<Scope>(new Scope());
     m_globals->set_value(
-        "root_build_dir", Value(nullptr, std::string(m_build_config.root_build_dir)));
+        "root_build_dir", Value(nullptr, m_build_config.root_build_dir.string()));
     m_globals->set_value(
-        "root_out_dir", Value(nullptr, std::string(m_build_config.root_out_dir)));
+        "root_out_dir", Value(nullptr, m_build_config.root_out_dir.string()));
     m_globals->set_value(
-        "root_gen_dir", Value(nullptr, std::string(m_build_config.root_gen_dir)));
+        "root_gen_dir", Value(nullptr, m_build_config.root_gen_dir.string()));
 }
 
 Workspace* Workspace::create(Workspace::Options options) {
@@ -60,8 +61,11 @@ Workspace* Workspace::current() {
 }
 
 void Workspace::record_input_file(PathView path) {
-    const Path normalized = normalize(path);
-    m_input_files.emplace(normalized.string());
+    Error error;
+    std::optional<std::filesystem::path> host =
+        m_path_access.host_path(path, Span(), &error);
+    if (host)
+        m_input_files.emplace(host->string());
 }
 
 Workspace::Context::Context(Workspace* workspace) {
@@ -76,7 +80,11 @@ Workspace::Context::~Context() {
 
 const Scope* Workspace::import_from(const Scope* scope, PathView path, Span origin, Error* error) {
     const SourceFile& source_file = scope->file();
-    Path file_path = resolve_unique(path, source_file.path().parent());
+    std::optional<ResolvedPath> resolved =
+        m_path_access.resolve(path, source_file.path().parent(), origin, error);
+    if (!resolved)
+        return nullptr;
+    Path file_path = resolved->logical;
 
     auto entry = m_import_cache.find(file_path);
     if (entry != m_import_cache.end())
@@ -116,7 +124,11 @@ BuildRoot* Workspace::get_or_load_build_root(PathView path, Span origin, Error* 
         return nullptr;
     }
 
-    Path build_root_path = resolve_unique(path, "");
+    std::optional<ResolvedPath> resolved =
+        m_path_access.resolve(path, "//", origin, error);
+    if (!resolved)
+        return nullptr;
+    Path build_root_path = resolved->logical;
     Path build_root_file_path = build_root_path + "BUILD.gn";
 
     auto cached = m_build_root_cache.find(build_root_path);

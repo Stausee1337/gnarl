@@ -234,7 +234,7 @@ NinjaWriterPlan create_ninja_writer_plan(
     const fs::path build_dir = fs::path(outputs.manifest_path).parent_path();
     NinjaWriterPlan plan{
         .manifest_path = outputs.manifest_path,
-        .source_root = std::string(workspace.source_dir().string()),
+        .source_root = workspace.path_access().source_root().string(),
         .gnarl_executable = std::move(gnarl_executable),
         .regeneration_inputs = {},
         .targets = {},

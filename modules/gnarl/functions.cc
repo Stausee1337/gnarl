@@ -5,7 +5,6 @@
 #include <span>
 #include <string.h>
 #include <unordered_map>
-#include <sys/stat.h>
 
 #include "basic/format.h"
 #include "basic/string.h"
@@ -759,16 +758,19 @@ Value builtin_read_file(Scope* scope, Error* error, const Span& call_span, const
         return Value();
     }
 
-    Path normalized_filename = normalize(filename);
-
-    std::string contents = read_entire_file(normalized_filename.c_str(), error);
-    if (error->has_error())
+    std::optional<ResolvedPath> resolved = Workspace::current()->path_access().resolve(
+        filename, scope->file().path().parent(), call_span, error);
+    if (!resolved)
+        return Value();
+    std::optional<std::string> contents =
+        Workspace::current()->path_access().read_file(*resolved, call_span, error);
+    if (!contents)
         return Value();
 
     if (input_conversion == "")
         return Value();
 
-    return Value(nullptr, std::move(contents));
+    return Value(nullptr, std::move(*contents));
 }
 
 Value builtin_write_file(Scope* scope, Error* error, const Span& call_span, const std::vector<Value>& args) {
@@ -826,9 +828,12 @@ Value builtin_write_file(Scope* scope, Error* error, const Span& call_span, cons
     } else
         data = data_value.as_string();
 
-    Path normalized_filename = normalize(filename);
-
-    write_file(normalized_filename.c_str(), data, error);
+    std::optional<ResolvedPath> resolved = Workspace::current()->path_access().resolve(
+        filename, scope->file().path().parent(), call_span, error);
+    if (!resolved)
+        return Value();
+    Workspace::current()->path_access().write_host_file(
+        resolved->host, data, call_span, error);
     return Value();
 }
 
@@ -843,10 +848,15 @@ Value builtin_path_exists(Scope* scope, Error* error, const Span& call_span, con
 
     const Path& current_dir = scope->file().path();
 
-    Path resolved_path = resolve_unique(path, current_dir);
+    std::optional<ResolvedPath> resolved = Workspace::current()->path_access().resolve(
+        path, current_dir, call_span, error);
+    if (!resolved)
+        return Value();
 
-    struct stat info;
-    bool exists = stat(resolved_path.c_str(), &info) == 0 && S_ISDIR(info.st_mode);
+    bool exists = false;
+    if (!Workspace::current()->path_access().is_directory(
+            *resolved, &exists, call_span, error))
+        return Value();
 
     return Value(nullptr, exists);
 }

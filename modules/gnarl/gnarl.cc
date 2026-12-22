@@ -104,9 +104,9 @@ bool resolve_build_config(const std::filesystem::path& source_dir,
         return false;
     }
 
-    build_config->root_build_dir = canonical_build.string();
-    build_config->root_out_dir = (canonical_build / "out").string();
-    build_config->root_gen_dir = (canonical_build / "gen").string();
+    build_config->root_build_dir = canonical_build;
+    build_config->root_out_dir = canonical_build / "out";
+    build_config->root_gen_dir = canonical_build / "gen";
     return true;
 }
 

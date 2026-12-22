@@ -3,11 +3,13 @@
 #define GNARL_WORKSPACE_H_
 
 #include <memory>
+#include <filesystem>
 #include <set>
 #include <string>
 #include <unordered_map>
 #include "gnarl/nodes.h"
 #include "gnarl/path_io.h"
+#include "gnarl/path_access.h"
 #include "gnarl/error.h"
 #include "gnarl/source_file.h"
 
@@ -17,9 +19,9 @@ class Scope;
 class BuildRoot;
 
 struct BuildConfig {
-    std::string root_build_dir;
-    std::string root_out_dir;
-    std::string root_gen_dir;
+    std::filesystem::path root_build_dir;
+    std::filesystem::path root_out_dir;
+    std::filesystem::path root_gen_dir;
 };
 
 struct EvaluatedSourceFile {
@@ -56,6 +58,7 @@ public:
 
     Scope& globals() const { return *m_globals.get(); }
     const Path& source_dir() const { return m_source_dir; }
+    const PathAccess& path_access() const { return m_path_access; }
     const BuildConfig& build_config() const { return m_build_config; }
     const std::set<std::string>& input_files() const { return m_input_files; }
 
@@ -63,6 +66,7 @@ private:
     Workspace(Options options);
 
     Path m_source_dir;
+    PathAccess m_path_access;
     BuildConfig m_build_config;
 
     // contians all global variables

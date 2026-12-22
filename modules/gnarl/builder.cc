@@ -10,8 +10,17 @@
 namespace gnarl {
 
 std::optional<Builder> Builder::initialize(Error* error) {
-    Path gnarlfile = normalize("//.gnarl");
-    if (!pathexists(gnarlfile)) {
+    Path gnarlfile("//.gnarl");
+    std::optional<ResolvedPath> resolved =
+        Workspace::current()->path_access().resolve(gnarlfile, "//", Span(), error);
+    if (!resolved)
+        return std::nullopt;
+
+    bool exists = false;
+    if (!Workspace::current()->path_access().exists(
+            *resolved, &exists, Span(), error))
+        return std::nullopt;
+    if (!exists) {
         *error = Error(Span(), "Missing .gnarl file in source directory", "Please create a .gnarl file in the source directory");
         return std::nullopt;
     }
