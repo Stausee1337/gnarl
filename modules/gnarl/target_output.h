@@ -6,15 +6,24 @@
 #include <vector>
 
 #include "gnarl/build_nodes.h"
+#include "gnarl/effective_configs.h"
 
 namespace gnarl {
 
 class Builder;
 
+struct CompileUnit final {
+    std::string source_path;
+    std::string object_path;
+    SourceLanguage language;
+};
+
 struct MappedTargetOutputs final {
     // Borrowed from the Builder's Workspace.
     const TargetNode* target;
+    std::string canonical_label;
     std::string fragment_path;
+    std::vector<CompileUnit> compile_units;
     std::vector<std::string> object_paths;
     std::optional<std::string> artifact_path;
 };

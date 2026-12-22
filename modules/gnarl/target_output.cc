@@ -237,8 +237,10 @@ std::optional<TargetOutputPlan> map_target_outputs(const Builder& builder, Error
         }
         MappedTargetOutputs mapped{
             .target = target,
+            .canonical_label = identity.canonical_label,
             .fragment_path = generated_path(
                 root_out_dir, build_root / (identity.name + ".ninja")),
+            .compile_units = {},
             .object_paths = {},
             .artifact_path = std::nullopt,
         };
@@ -274,6 +276,11 @@ std::optional<TargetOutputPlan> map_target_outputs(const Builder& builder, Error
             if (!add_generated_file(object_path, &generated_files, declared.span, error))
                 return std::nullopt;
             mapped.object_paths.push_back(object_path);
+            mapped.compile_units.push_back({
+                .source_path = source.path.string(),
+                .object_path = object_path,
+                .language = extension == ".c" ? SourceLanguage::C : SourceLanguage::Cxx,
+            });
         }
 
         switch (target->type()) {
