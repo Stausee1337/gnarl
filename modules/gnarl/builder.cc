@@ -20,6 +20,7 @@ std::optional<Builder> Builder::initialize(Error* error) {
     if (error->has_error())
         return std::nullopt;
     DCHECK(source_file);
+    Workspace::current()->record_input_file(source_file->path());
 
     std::unique_ptr<BaseNode> body = source_file->parse(error);
     if (error->has_error())

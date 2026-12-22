@@ -3,6 +3,7 @@
 #define GNARL_WORKSPACE_H_
 
 #include <memory>
+#include <set>
 #include <string>
 #include <unordered_map>
 #include "gnarl/nodes.h"
@@ -51,10 +52,12 @@ public:
     BuildRoot* get_or_load_build_root(PathView path, Span origin, Error* error);
     const auto& build_roots() const { return m_build_root_cache; }
     const Scope* import_from(const Scope* scope, PathView path, Span origin, Error* error);
+    void record_input_file(PathView path);
 
     Scope& globals() const { return *m_globals.get(); }
     const Path& source_dir() const { return m_source_dir; }
     const BuildConfig& build_config() const { return m_build_config; }
+    const std::set<std::string>& input_files() const { return m_input_files; }
 
 private:
     Workspace(Options options);
@@ -66,6 +69,7 @@ private:
     std::unique_ptr<Scope> m_globals;
     std::unordered_map<Path, std::unique_ptr<BuildRoot>, PathHash, PathEq> m_build_root_cache;
     std::unordered_map<Path, EvaluatedSourceFile, PathHash, PathEq> m_import_cache;
+    std::set<std::string> m_input_files;
 };
 
 }

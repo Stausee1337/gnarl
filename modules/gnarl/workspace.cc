@@ -59,6 +59,11 @@ Workspace* Workspace::current() {
     return current_workspace;
 }
 
+void Workspace::record_input_file(PathView path) {
+    const Path normalized = normalize(path);
+    m_input_files.emplace(normalized.string());
+}
+
 Workspace::Context::Context(Workspace* workspace) {
     DCHECK(!current_workspace);
     current_workspace = workspace;
@@ -83,6 +88,7 @@ const Scope* Workspace::import_from(const Scope* scope, PathView path, Span orig
         return nullptr;
     }
     DCHECK(import_file);
+    record_input_file(import_file->path());
 
     std::unique_ptr<BaseNode> body = import_file->parse(error);
     if (error->has_error())
@@ -125,6 +131,7 @@ BuildRoot* Workspace::get_or_load_build_root(PathView path, Span origin, Error* 
         return nullptr;
     }
     DCHECK(source_file);
+    record_input_file(source_file->path());
     const SourceFile& source_file_ref = *source_file;
 
     std::unique_ptr<BaseNode> body = source_file->parse(error);
