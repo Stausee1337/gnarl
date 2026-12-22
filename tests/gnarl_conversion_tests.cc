@@ -1,8 +1,10 @@
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "basic/test.h"
+#include "gnarl/builder.h"
 #include "gnarl/build_nodes.h"
 #include "gnarl/build_root.h"
 #include "gnarl/conversions.h"
@@ -360,6 +362,59 @@ TEST(UniqueLabelListOrderAndDuplicateDiagnostics) {
             &rejected, &local_duplicate, gnarl::Span(), &error, &scope));
         ASSERT(error.has_error());
         ASSERT_EQ(error.position().lineno(), 2u);
+    }
+    gnarl::Workspace::destroy(workspace);
+    return true;
+}
+
+TEST(LocalLabelsResolveBeforeNonlocalBuildRoots) {
+    const std::filesystem::path fixture_dir =
+        std::filesystem::absolute(__FILE__).parent_path() / "fixtures/lazy_resolution";
+    gnarl::Workspace* workspace = gnarl::Workspace::create({
+        .source_dir = fixture_dir.string(),
+    });
+    {
+        gnarl::Workspace::Context context(workspace);
+        gnarl::Error error;
+        std::optional<gnarl::Builder> builder = gnarl::Builder::initialize(&error);
+        ASSERT(builder.has_value());
+        ASSERT(!error.has_error());
+
+        builder->resolve_node_tree("//local_before_remote", &error);
+        ASSERT(error.has_error());
+        ASSERT_EQ(error.message(), "Assertion failed");
+
+        const auto& roots = workspace->build_roots();
+        auto initial_root = roots.find(gnarl::Path("//local_before_remote"));
+        ASSERT(initial_root != roots.end());
+        auto* consumer = initial_root->second->get_node("consumer")->as_target_node();
+        ASSERT(consumer != nullptr);
+        ASSERT_EQ(consumer->deps().deps.size(), 1u);
+        ASSERT(consumer->deps().deps[0].initialized());
+    }
+    gnarl::Workspace::destroy(workspace);
+    return true;
+}
+
+TEST(MissingLocalLabelDoesNotLoadNonlocalBuildRoot) {
+    const std::filesystem::path fixture_dir =
+        std::filesystem::absolute(__FILE__).parent_path() / "fixtures/lazy_resolution";
+    gnarl::Workspace* workspace = gnarl::Workspace::create({
+        .source_dir = fixture_dir.string(),
+    });
+    {
+        gnarl::Workspace::Context context(workspace);
+        gnarl::Error error;
+        std::optional<gnarl::Builder> builder = gnarl::Builder::initialize(&error);
+        ASSERT(builder.has_value());
+        ASSERT(!error.has_error());
+
+        builder->resolve_node_tree("//missing_local_before_remote", &error);
+        ASSERT(error.has_error());
+        ASSERT_EQ(error.message(), "Missing node 'missing'");
+
+        const auto& roots = workspace->build_roots();
+        ASSERT(roots.find(gnarl::Path("//remote_broken")) == roots.end());
     }
     gnarl::Workspace::destroy(workspace);
     return true;

@@ -1,0 +1,3 @@
+assert(false, "This root should be evaluated only after local labels resolve")
+
+group("remote") {}

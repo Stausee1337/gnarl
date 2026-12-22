@@ -1,0 +1,6 @@
+group("local") {}
+
+group("consumer") {
+  deps = [":local"]
+  data_deps = ["//remote_broken:remote"]
+}

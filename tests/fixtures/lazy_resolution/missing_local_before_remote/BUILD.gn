@@ -1,0 +1,4 @@
+group("consumer") {
+  deps = [":missing"]
+  data_deps = ["//remote_broken:remote"]
+}
