@@ -9,7 +9,7 @@ Make every resolved target unambiguously identifiable and assign deterministic, 
 - Retain the declaring build root and toolchain identity on target/config nodes, or in an equivalent stable identity record.
 - Expose a supported Builder target-collection API for the generator.
 - Resolve source and flag paths against their declaring build file according to the contract.
-- Compute output, object, archive, and fragment paths without basename collisions.
+- Compute output, object, and archive paths without basename collisions.
 
 ## Dependencies
 
@@ -27,11 +27,14 @@ Make every resolved target unambiguously identifiable and assign deterministic, 
 ## Implementation notes
 
 - The original design assumes `Builder` can provide a vector of `TargetNode*`; no such collection API currently exists. Add one with an explicit lifetime/ownership contract rather than reaching into private roots or caching dangling pointers.
-- Nodes currently expose labels/spans but not declaring-root or toolchain identity. Labels alone are insufficient when the same label can occur in different build roots or toolchains.
+- A node's label defines its identity. A `Label` class represents a fully qualified instance of a label, consisting of name and target root. A fully qualified label is unique across the entire workspace.
+- Current `DependencyNode`s do not store their own fully qualified labels, but only their own name component. Store a fully qualified labels instead. This label is considered the identity ("ID") of the node.
 - Resolve source, input, include, library-directory, and other path-valued fields using the contract's base directory; do not pass unresolved strings through as if they were build-root-relative.
 - A source-only or basename-only object naming scheme collides when distinct targets compile the same source, or when source files have identical basenames. Include stable target identity and source-relative identity in object paths.
-- Keep Ninja metadata paths separate from compiler outputs. Do not put fragment files beside outputs unless Task 1 explicitly approves that topology.
-- Output-name/extension overrides must not create path traversal or accidental collisions; report collisions before writing.
+- Reserve `gen/` for generated files without adding fragment files in this MVP.
+- Reject unsupported output-name/extension overrides, and report all output
+  collisions before touching generated output.
+- The values are obtained from the `BuildConfig` struct defined in Task 2.
 
 ## Acceptance criteria
 

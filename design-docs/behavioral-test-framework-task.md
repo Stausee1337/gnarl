@@ -23,6 +23,8 @@ The existing `tests/simple-build` fixture is a useful source fixture with an exe
 - Execute the produced binary and assert its result.
 - Add focused negative checks once the corresponding diagnostics exist.
 - Add regeneration/incremental checks only after Task 8’s policy contradictions are resolved.
+- Required commands are not skipped when unavailable: starting a missing executable fails
+  with an explicit error, and failed Ninja/compiler invocations remain test failures.
 
 ### Out of scope
 
@@ -53,6 +55,8 @@ run_binary(path, expected_exit_code)
 
 - Tests run against isolated temporary fixtures and never rely on checked-in generated output.
 - Failures report the command, exit status, and relevant diagnostics.
+- Negative cases can assert the expected exit status and substrings in stdout and stderr.
+- Required Ninja validation never silently skips when Ninja is unavailable.
 - The first supported fixture can be generated, parsed by `ninja -n`, built, and executed successfully.
 - At least one negative case checks both nonzero status and diagnostic content.
 - Unit tests remain responsible for deterministic writer, escaping, graph, config, and diagnostic logic.
@@ -71,7 +75,6 @@ run_binary(path, expected_exit_code)
 
 - Python versus POSIX shell for the harness.
 - Whether to reuse `tests/simple-build` or add a smaller Ninja-output-specific fixture.
-- Whether missing compiler/Ninja tools fail the harness or produce an environment skip.
 - The exact distinction between explicit `gnarl gen`, Ninja-driven regeneration, and full manifest regeneration.
 - Which unsupported target kinds must error versus be documented as ignored.
 - Whether failure-atomicity tests preserve a previous valid manifest in MVP.

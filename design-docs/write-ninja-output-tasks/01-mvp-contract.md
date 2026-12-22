@@ -21,5 +21,5 @@ Establish the exact supported behavior and artifact topology before implementati
 - A human-approved MVP contract at `design-docs/mvp-contract.md`
 
 ## Implementation notes
-- This task and all of the following are considered human approved. The implemenation of the following tasks is explicitly allowed to procceed
+- Wave 1 implementation is explicilty human approved. This MVP contract can go forward to Wave 1 with human approval.
 

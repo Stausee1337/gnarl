@@ -16,6 +16,7 @@ Generate valid, deterministic Ninja manifests and commands from the analyzed tar
 - Task 1: Decide the Ninja-output MVP contract.
 - Task 2: Define the CLI and output-root contract.
 - Task 3: Preserve target identity and map artifact paths.
+- Task 4: Resolve the supported dependency graph and diagnose cycles.
 - Task 5: Compute effective configurations and compile flags.
 - Task 6: Plan typed link and runtime dependency closure.
 
@@ -34,17 +35,22 @@ Generate valid, deterministic Ninja manifests and commands from the analyzed tar
 - Emit deterministic rule/edge ordering and stable formatting. Ensure multi-line commands and `$` are handled correctly.
 - Per-target Ninja files beside outputs were proposed without defining include relationships or metadata ownership. Use only the topology approved in Task 1; ensure the root manifest includes every fragment using valid relative paths.
 - Escape all path/value contexts, including source, output, depfile, include, and response-file content. Reject unsupported values rather than emitting malformed commands.
-- Rebase path is currently implemented in `functions.cc` as `builtin_rebase_path` and will need to be factored out into `path_io.cc`/`path_io.h` for rebase functionality to be avialable for the whole project.
+- Rebase path is currently implemented in `functions.cc` as `builtin_rebase_path`. Factor it out into `path_io.h/.cc` for rebase functionality to be avialable indepenent of execution context.
 - The shell platform is the POSIX default sh/bash.
 - Response files are not a consideration in this early implementation.
 - Use depfiles for `cc` and `cxx` rules.
-- Validation preceeds the output generation step. There should be no soft (expectable errors) during generation, to avoid writing only partial output.
+- Analysis/validation must complete before generated output is touched. The
+  writer consumes a validated plan, has no `Error*` parameter, and reports no
+  expected errors. Filesystem errors and interrupted-write consistency are
+  outside the MVP contract.
 
 ## Acceptance criteria
 
 - Generated manifests parse with Ninja and successfully describe all supported targets in the contract.
 - A deterministic writer test verifies stable output and covers spaces, `$`, `:`, `#`, and other relevant path/shell metacharacters.
 - Compile, archive, and link commands use the configured tools and correct typed inputs.
-- Output file topology matches the approved contract and does not place metadata in artifact directories accidentally.
-- Unsupported tool/target/source combinations fail before publishing a successful manifest.
+- Output file topology matches the approved contract and does not place build
+  metadata in artifact directories accidentally.
+- Unsupported tool/target/source combinations fail validation before
+  generated output is touched.
 

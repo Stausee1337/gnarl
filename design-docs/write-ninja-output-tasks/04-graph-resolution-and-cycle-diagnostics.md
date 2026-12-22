@@ -36,6 +36,7 @@ Build a well-defined graph of target/config relationships, detect cycles, and pr
 - Target labels and, if avialable source spans, are for now sufficient for cross-build-root diagnostics.
 - Config cycles are not supported.
 - The dependecy walker walks a targets `deps` first, then continues with its `public_deps`.
+- Express the neccessary states and relationships within the existing `DependecyNode`s graph.
 
 ## Acceptance criteria
 
