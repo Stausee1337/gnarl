@@ -76,11 +76,11 @@ def run():
     assert actual_generated == expected_fragments, (actual_generated, expected_fragments)
 
     manifest = (BUILD / "build.ninja").read_text(encoding="utf-8")
-    assert "command = clang $flags -MMD -MF $out.d -MQ $out -c $in -o $out" in manifest
-    assert "command = clang++ $flags -MMD -MF $out.d -MQ $out -c $in -o $out" in manifest
+    assert "command = cc $flags -MMD -MF $out.d -MQ $out -c $in -o $out" in manifest
+    assert "command = c++ $flags -MMD -MF $out.d -MQ $out -c $in -o $out" in manifest
     assert "depfile = $out.d" in manifest
     assert "command = ar rcs $out $in" in manifest
-    assert "command = clang++ $ldflags $in $libs -o $out" in manifest
+    assert "command = c++ $ldflags $in $libs -o $out" in manifest
     assert_contains_in_order(
         manifest,
         (
