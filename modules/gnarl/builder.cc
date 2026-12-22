@@ -1,4 +1,5 @@
 #include <type_traits>
+#include <unordered_set>
 
 #include "gnarl/builder.h"
 #include "gnarl/build_nodes.h"
@@ -37,22 +38,14 @@ std::optional<Builder> Builder::initialize(Error* error) {
 
 
 template<typename T>
-bool Builder::resolve_pointer(LabelPointer<T>& pointer, Error* error) {
-    Workspace* workspace = Workspace::current();
+bool Builder::resolve_pointer(LabelPointer<T>& pointer, BuildRoot& root, Error* error) {
     using Node = std::remove_pointer_t<decltype(pointer.ptr())>;
 
     if (pointer.initialized())
         return true;
 
     const Label& label = pointer.label();
-    BuildRoot* target_root = workspace->get_or_load_build_root(
-        label.target_root(), label.span(), error);
-    if (target_root == nullptr || error->has_error())
-        return false;
-    if (m_resolved_roots.insert(target_root).second)
-        m_pending.push_back(target_root);
-
-    DependencyNode* dependency = target_root->get_node(label.name());
+    DependencyNode* dependency = root.get_node(label.name());
     if (dependency == nullptr) {
         *error = Error(label.span(),
                        "Missing node '" + label.name() + "'",
@@ -72,18 +65,43 @@ bool Builder::resolve_pointer(LabelPointer<T>& pointer, Error* error) {
     return true;
 }
 
-bool Builder::resolve_config(ConfigNode* node, Error* error) {
+template<typename T>
+bool Builder::resolve_or_defer(
+    LabelPointer<T>& pointer,
+    BuildRoot& root,
+    std::deque<DeferredLabelPointer>& deferred,
+    Error* error) {
+    if (pointer.initialized())
+        return true;
+
+    if (PathEq{}(pointer.label().target_root(), root.path()))
+        return resolve_pointer(pointer, root, error);
+
+    // Workspace owns each loaded root, so these slots remain stable until resolution ends.
+    deferred.emplace_back(&pointer);
+    return true;
+}
+
+bool Builder::resolve_config(
+    ConfigNode* node,
+    BuildRoot& root,
+    std::deque<DeferredLabelPointer>& deferred,
+    Error* error) {
     for (auto& pointer : node->configs()) {
-        if (!resolve_pointer(pointer, error))
+        if (!resolve_or_defer(pointer, root, deferred, error))
             return false;
     }
     return true;
 }
 
-bool Builder::resolve_target(TargetNode* node, Error* error) {
+bool Builder::resolve_target(
+    TargetNode* node,
+    BuildRoot& root,
+    std::deque<DeferredLabelPointer>& deferred,
+    Error* error) {
     auto resolve_target_pointers = [&](auto& pointers) {
         for (auto& pointer : pointers) {
-            if (!resolve_pointer(pointer, error))
+            if (!resolve_or_defer(pointer, root, deferred, error))
                 return false;
         }
         return true;
@@ -107,27 +125,53 @@ void Builder::resolve_node_tree(PathView root, Error* error) {
     BuildRoot* initial_root = workspace->get_or_load_build_root(root, error);
     if (error->has_error())
         return;
+    if (initial_root == nullptr)
+        return;
 
-    m_pending.push_back(initial_root);
-    m_resolved_roots.insert(initial_root);
+    std::deque<BuildRoot*> pending_roots;
+    std::unordered_set<BuildRoot*> queued_roots;
+    std::deque<DeferredLabelPointer> deferred_pointers;
+    pending_roots.push_back(initial_root);
+    queued_roots.insert(initial_root);
 
-    while (!m_pending.empty() && !error->has_error()) {
-        BuildRoot* current_root = m_pending.front();
-        m_pending.pop_front();
+    while ((!pending_roots.empty() || !deferred_pointers.empty()) && !error->has_error()) {
+        while (!pending_roots.empty() && !error->has_error()) {
+            BuildRoot* current_root = pending_roots.front();
+            pending_roots.pop_front();
 
-        for (const auto& entry : current_root->nodes()) {
-            DependencyNode* node = entry.second.get();
-            ConfigNode* config_node = node->as_config_node();
-            TargetNode* target_node = node->as_target_node();
-            if (config_node) {
-                if (!resolve_config(node->as_config_node(), error))
-                    return;
-            } else if (target_node) {
-                if (!resolve_target(target_node, error))
-                    return;
-            } else {
-                DCHECK(false);
+            for (const auto& entry : current_root->nodes()) {
+                DependencyNode* node = entry.second.get();
+                ConfigNode* config_node = node->as_config_node();
+                TargetNode* target_node = node->as_target_node();
+                if (config_node) {
+                    if (!resolve_config(config_node, *current_root, deferred_pointers, error))
+                        return;
+                } else if (target_node) {
+                    if (!resolve_target(target_node, *current_root, deferred_pointers, error))
+                        return;
+                } else {
+                    DCHECK(false);
+                }
             }
+        }
+
+        while (!deferred_pointers.empty() && !error->has_error()) {
+            DeferredLabelPointer deferred = deferred_pointers.front();
+            deferred_pointers.pop_front();
+            bool resolved = std::visit([&](auto* pointer) {
+                const Label& label = pointer->label();
+                BuildRoot* target_root = workspace->get_or_load_build_root(
+                    label.target_root(), label.span(), error);
+                if (target_root == nullptr || error->has_error())
+                    return false;
+
+                if (queued_roots.insert(target_root).second)
+                    pending_roots.push_back(target_root);
+
+                return resolve_pointer(*pointer, *target_root, error);
+            }, deferred);
+            if (!resolved)
+                return;
         }
     }
 }
