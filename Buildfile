@@ -39,7 +39,7 @@ static_library(
         'modules/gnarl/literals.cc',
         'modules/gnarl/functions.cc',
         'modules/gnarl/source_file.cc',
-        'modules/gnarl/path_io.cc',
+        'modules/gnarl/logical_path.cc',
         'modules/gnarl/template.cc',
     ],
 )

@@ -6,7 +6,7 @@
 #include <utility>
 #include "basic/format.h"
 #include "gnarl/lexer.h"
-#include "gnarl/path_io.h"
+#include "gnarl/logical_path.h"
 
 namespace gnarl {
 

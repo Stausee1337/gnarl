@@ -4,7 +4,7 @@
 
 This proposal defines the path contract to use before migrating production
 callers. It complements
-[`path-io-filesystem-review.md`](path-io-filesystem-review.md), which inventories
+[`logical-path-filesystem-review.md`](logical-path-filesystem-review.md), which inventories
 the current APIs and call sites. This is a design document only; it does not
 change the implementation or promise that current behavior already satisfies
 the proposed contract.
@@ -194,7 +194,8 @@ originating label/import span.
 | `ninja_writer.cc` | Host output paths end-to-end. Directory creation and manifest writes use filesystem paths. Serialization to Ninja/shell syntax happens only when emitting the manifest, with the appropriate escaping. |
 | Test fixtures and fixture setup | Use host paths for temporary fixture creation and filesystem expectations; use logical `Path` values only when asserting labels, imports, normalization, or source-root semantics. |
 
-`path_io.cc` currently combines lexical Gnarl behavior with POSIX `access`.
+`logical_path.cc` currently defines lexical Gnarl behavior. POSIX filesystem
+operations are handled separately by the filesystem boundary.
 After migration, `Path`, `PathView`, parser, join, and label-related helpers
 remain logical; `pathexists` and any other filesystem operation move behind
 `PathAccess`. `resolve_unique` is replaced by explicit context-aware resolve

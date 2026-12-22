@@ -8,7 +8,7 @@
 #include <string>
 #include <unordered_map>
 #include "gnarl/nodes.h"
-#include "gnarl/path_io.h"
+#include "gnarl/logical_path.h"
 #include "gnarl/path_access.h"
 #include "gnarl/error.h"
 #include "gnarl/source_file.h"

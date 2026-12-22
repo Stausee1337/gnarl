@@ -8,7 +8,7 @@
 #include "gnarl/error.h"
 #include "gnarl/lexer.h"
 #include "gnarl/label_pointer.h"
-#include "gnarl/path_io.h"
+#include "gnarl/logical_path.h"
 #include "gnarl/scope.h"
 
 namespace gnarl {

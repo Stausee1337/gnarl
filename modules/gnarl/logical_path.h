@@ -1,6 +1,6 @@
 
-#ifndef GNARL_PATH_IO_H_
-#define GNARL_PATH_IO_H_
+#ifndef GNARL_LOGICAL_PATH_H_
+#define GNARL_LOGICAL_PATH_H_
 
 #include <string.h>
 #include <concepts>
@@ -181,5 +181,5 @@ struct hash<gnarl::PathView> {
 
 }
 
-#endif // GNARL_PATH_IO_H_
+#endif // GNARL_LOGICAL_PATH_H_
 

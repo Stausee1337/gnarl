@@ -1,4 +1,4 @@
-# `std::filesystem::path` and `path_io` Review
+# `std::filesystem::path` and `logical_path` Review
 
 ## Executive conclusion
 
@@ -8,7 +8,7 @@ Gnarl currently uses both `std::filesystem::path` and a custom
 - `std::filesystem::path` is the appropriate representation for host
   filesystem paths, filesystem queries, canonicalization, directory creation,
   and interoperability with C++ and C filesystem APIs.
-- `path_io` carries Gnarl's logical path semantics, especially `//` as a
+- `logical_path` carries Gnarl's logical path semantics, especially `//` as a
   source-root-relative path, source-root containment, declaration/build-root
   context, and conversion between host paths and Gnarl labels.
 
@@ -43,14 +43,14 @@ The current code relies on these standard-library semantics:
 - `exists`, regular-file/directory checks, and directory creation;
 - conversion to strings for C APIs and diagnostics.
 
-## `path_io` API and overlapping functionality
+## `logical_path` API and overlapping functionality
 
 The custom API is a string-backed `Path` plus non-owning `PathView`, with
 transparent string hashing and equality. Its declarations are in
-`modules/gnarl/path_io.h:16-28,55-172`; implementations are in
-`modules/gnarl/path_io.cc:19-299`.
+`modules/gnarl/logical_path.h:16-28,55-172`; implementations are in
+`modules/gnarl/logical_path.cc:19-299`.
 
-| `path_io` capability | Closest standard-library capability | Important difference |
+| `logical_path` capability | Closest standard-library capability | Important difference |
 | --- | --- | --- |
 | Construction and string access | `std::filesystem::path` constructors and `string()` | `Path` preserves Gnarl spellings and logical markers |
 | `parent()` and `file()` | `parent_path()` and `filename()` | Empty paths, trailing separators, and root handling need explicit compatibility tests |
@@ -62,14 +62,14 @@ transparent string hashing and equality. Its declarations are in
 | `pathexists` | `exists()` | `pathexists` uses POSIX `access(F_OK)` and returns only `bool` |
 | String equality/hash | `path` comparison and `std::hash<path>` | `Path` compares original text, not normalized or filesystem identity |
 
-`path_io` does not expose general relative/proximate operations,
+`logical_path` does not expose general relative/proximate operations,
 canonicalization, filesystem-aware absolute-path conversion, regular-file or
 directory queries, directory creation, or error-code overloads.
 
-## Standard-library APIs used but not provided by `path_io`
+## Standard-library APIs used but not provided by `logical_path`
 
 The following standard-library functionality is used by current production
-code and has no complete `path_io` equivalent:
+code and has no complete `logical_path` equivalent:
 
 - `std::filesystem::current_path`;
 - `absolute`, `canonical`, and `weakly_canonical`;
@@ -86,9 +86,9 @@ same semantics. In particular, `normalize` is not a replacement for
 `weakly_canonical`: it is a logical Gnarl operation, while weak canonicalization
 accounts for the host filesystem and symlinks.
 
-## Improvements required before `path_io` could replace host paths
+## Improvements required before `logical_path` could replace host paths
 
-If `path_io` were made a candidate replacement for current
+If `logical_path` were made a candidate replacement for current
 `std::filesystem::path` usage, it would need clearly defined additions:
 
 1. **Separate logical and host semantics.** A single string-backed type must not
@@ -105,14 +105,14 @@ If `path_io` were made a candidate replacement for current
 5. **Component compatibility.** Specify empty paths, trailing separators,
    repeated separators, dotfiles, root paths, `..`, `filename`, `stem`, and
    extension behavior. Current `splitext` deliberately treats a leading-dot
-   filename as having no extension (`path_io.cc:279-292`).
+   filename as having no extension (`logical_path.cc:279-292`).
 6. **Joining rules.** Decide whether root-name/root-directory operands replace
    the left side as they do for `std::filesystem::path`, or retain Gnarl's
-   current text-based concatenation (`path_io.cc:94-106`).
+   current text-based concatenation (`logical_path.cc:94-106`).
 7. **Identity and hashing.** Define whether cache identity is textual,
    lexical-normalized, canonical, or source-root-relative. Current
-   `PathHash`/`PathEq` use original strings (`path_io.h:130-162`,
-   `path_io.cc:174-176`), while a filesystem-path replacement could change
+   `PathHash`/`PathEq` use original strings (`logical_path.h:130-162`,
+   `logical_path.cc:174-176`), while a filesystem-path replacement could change
    unordered-map behavior.
 8. **Interoperability and diagnostics.** Provide explicit, consistent
    conversions to strings and C APIs while preserving Gnarl `Error` context
@@ -130,7 +130,7 @@ is about Gnarl's language or workspace model:
 
 - `//foo` is source-root-relative, whereas `std::filesystem::path` interprets
   double-leading separators according to host-platform rules.
-  `path_io.cc:178-181,184-200,262-276` implements the Gnarl-specific meaning.
+  `logical_path.cc:178-181,184-200,262-276` implements the Gnarl-specific meaning.
 - Labels and imports resolve relative to declaration/build-root context, not
   merely relative to the process working directory. See
   `modules/gnarl/workspace.cc:14-30,77-80,112-120` and
@@ -146,9 +146,9 @@ is about Gnarl's language or workspace model:
 These behaviors should remain explicit even if the underlying host-path
 storage changes to `std::filesystem::path`.
 
-## Opposite migration: replacing `path_io` with `std::filesystem::path`
+## Opposite migration: replacing `logical_path` with `std::filesystem::path`
 
-Replacing `path_io` everywhere would simplify host-only code:
+Replacing `logical_path` everywhere would simplify host-only code:
 
 - storage and component iteration could use `std::filesystem::path`;
 - canonicalization and filesystem queries would no longer need parallel
@@ -188,14 +188,14 @@ Do not replace either API wholesale. Make the boundary explicit:
   roots, source-root containment, and source-aware diagnostics.
 
 This reduces duplicated filesystem functionality without sacrificing the
-language semantics that make `path_io` valuable.
+language semantics that make `logical_path` valuable.
 
 ## Evidence and status notes
 
 The current implementation uses both APIs in production:
 `target_output.cc` is a useful model for host-path canonicalization and
 collision checks, while `label.cc`, `workspace.cc`, `functions.cc`, and
-`path_io.cc` define the logical-path behavior. `IDEA.md` and `todos.txt`
+`logical_path.cc` defines the logical-path behavior. `IDEA.md` and `todos.txt`
 describe broader future direction rather than a complete path API contract;
 path-related entries in `todos.txt:1-31` should therefore not be treated as
 implemented behavior.

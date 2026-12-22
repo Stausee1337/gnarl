@@ -28,7 +28,7 @@ There is currently no test suite, test runner, single-test command, or separate 
 - Source processing follows a fixed pipeline: `SourceFile::load` reads and caches a file; `Lexer` produces spanned tokens; `Parser` builds an AST of `BaseNode` subclasses; AST evaluation executes against a `Scope`; and `Value` objects carry typed results and source-origin spans.
 - `BuildRoot` owns the evaluated scope and dependency nodes for one build file. Imports and external labels are resolved relative to the importing source file and cached by normalized path. Target-like blocks evaluate in child scopes and become typed `DependencyNode` instances.
 - `Scope` provides lexical lookup, nearest mutable assignment, closures, templates, value merging, and build-root/file context. `functions.cc` implements GN-like builtins and target declarations that bridge evaluated language code to scopes and build nodes.
-- `Builder` walks pending build roots, resolves local and cross-root `LabelPointer`s, validates target/config types, and reports source-aware errors. `path_io`, `source_file`, and `error` centralize path normalization, file I/O, source-line tracking, and diagnostics.
+- `Builder` walks pending build roots, resolves local and cross-root `LabelPointer`s, validates target/config types, and reports source-aware errors. `logical_path`, `source_file`, and `error` centralize logical path normalization, file I/O, source-line tracking, and diagnostics.
 
 ## Repository-specific conventions
 

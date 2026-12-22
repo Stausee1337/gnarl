@@ -6,7 +6,7 @@
 #include <string>
 #include <string_view>
 
-#include "gnarl/path_io.h"
+#include "gnarl/logical_path.h"
 
 namespace gnarl {
 

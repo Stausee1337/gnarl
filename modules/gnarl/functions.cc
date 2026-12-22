@@ -10,7 +10,7 @@
 #include "basic/string.h"
 #include "gnarl/error.h"
 #include "gnarl/nodes.h"
-#include "gnarl/path_io.h"
+#include "gnarl/logical_path.h"
 #include "gnarl/build_nodes.h"
 #include "gnarl/value.h"
 #include "gnarl/scope.h"

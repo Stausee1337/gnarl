@@ -6,7 +6,7 @@
 #include "gnarl/lexer.h"
 #include "gnarl/parser.h"
 #include "gnarl/build_root.h"
-#include "gnarl/path_io.h"
+#include "gnarl/logical_path.h"
 
 namespace gnarl {
 namespace {

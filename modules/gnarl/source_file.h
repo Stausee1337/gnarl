@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 #include <memory>
-#include "gnarl/path_io.h"
+#include "gnarl/logical_path.h"
 
 namespace gnarl {
 
