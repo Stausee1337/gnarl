@@ -2,7 +2,6 @@
 
 #include <fstream>
 #include <filesystem>
-#include <map>
 #include <ostream>
 #include <set>
 #include <string>
@@ -225,16 +224,6 @@ void write_fragment(const NinjaTargetPlan& target, const fs::path& build_dir) {
         write_executable_edge(target, output);
 }
 
-std::vector<std::string> target_outputs(const PlannedTarget& target) {
-    std::vector<std::string> paths;
-    paths.reserve(target.compile_units.size() + (target.artifact_path ? 1 : 0));
-    for (const CompileUnit& unit : target.compile_units)
-        paths.push_back(unit.object_path);
-    if (target.artifact_path)
-        paths.push_back(*target.artifact_path);
-    return paths;
-}
-
 }
 
 NinjaWriterPlan create_ninja_writer_plan(
@@ -242,13 +231,6 @@ NinjaWriterPlan create_ninja_writer_plan(
     const EffectiveConfigPlan& effective_configs,
     const TypedDependencyPlan& dependencies) {
     const fs::path build_dir = fs::path(outputs.manifest_path).parent_path();
-    std::map<std::string, const PlannedTarget*> planned_targets;
-    std::map<std::string, const ExecutableLinkPlan*> executable_links;
-    for (const PlannedTarget& target : dependencies.targets)
-        planned_targets.emplace(target.canonical_label, &target);
-    for (const ExecutableLinkPlan& link : dependencies.executables)
-        executable_links.emplace(link.target_label, &link);
-
     NinjaWriterPlan plan{
         .manifest_path = outputs.manifest_path,
         .targets = {},
@@ -256,9 +238,10 @@ NinjaWriterPlan create_ninja_writer_plan(
     };
     plan.targets.reserve(outputs.targets.size());
 
-    for (const MappedTargetOutputs& mapped : outputs.targets) {
-        const std::string& label = mapped.canonical_label;
-        const PlannedTarget& target = *planned_targets.at(label);
+    std::size_t executable_index = 0;
+    for (std::size_t target_index = 0; target_index < outputs.targets.size(); ++target_index) {
+        const MappedTargetOutputs& mapped = outputs.targets[target_index];
+        const PlannedTarget& target = dependencies.targets[target_index];
         const EffectiveTargetSettings& settings = *effective_configs.find(*mapped.target);
 
         NinjaTargetPlan ninja_target{
@@ -295,8 +278,7 @@ NinjaWriterPlan create_ninja_writer_plan(
 
         auto append_dependency_outputs = [&](const PlannedTargetDependency& dependency,
                                              std::vector<std::string>* destination) {
-            for (const std::string& path : target_outputs(
-                     *planned_targets.at(dependency.canonical_label))) {
+            for (const std::string& path : dependency.build_outputs) {
                 destination->push_back(relative_to_build_dir(path, build_dir));
             }
         };
@@ -322,7 +304,7 @@ NinjaWriterPlan create_ninja_writer_plan(
             for (const PlannedTargetDependency& dependency : target.dependencies)
                 append_order_only(dependency, &ninja_target.archive_order_only_paths);
         } else if (target.kind == TargetNode::Executable) {
-            const ExecutableLinkPlan& link = *executable_links.at(label);
+            const ExecutableLinkPlan& link = dependencies.executables[executable_index++];
             for (const LinkInput& input : link.ordered_inputs)
                 ninja_target.executable_inputs.push_back(
                     relative_to_build_dir(input.path, build_dir));

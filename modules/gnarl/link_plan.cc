@@ -59,10 +59,18 @@ std::optional<TypedDependencyPlan> create_typed_dependency_plan(
         };
         planned.dependencies.reserve(entry->dependencies.size());
         for (const ResolvedBuildGraph::TargetEdge& dependency : entry->dependencies) {
-            planned.dependencies.push_back({
+            const std::string& dependency_label =
+                dependency.target->identity().canonical_label;
+            const MappedTargetOutputs* dependency_output =
+                mapped_outputs.at(dependency_label);
+            PlannedTargetDependency planned_dependency{
                 .canonical_label = dependency.target->identity().canonical_label,
                 .kind = dependency.kind,
-            });
+                .build_outputs = dependency_output->object_paths,
+            };
+            if (dependency_output->artifact_path)
+                planned_dependency.build_outputs.push_back(*dependency_output->artifact_path);
+            planned.dependencies.push_back(std::move(planned_dependency));
         }
         plan.targets.push_back(std::move(planned));
     }

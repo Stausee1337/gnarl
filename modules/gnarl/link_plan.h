@@ -15,6 +15,7 @@ class Builder;
 struct PlannedTargetDependency final {
     std::string canonical_label;
     ResolvedBuildGraph::TargetEdgeKind kind;
+    std::vector<std::string> build_outputs;
 };
 
 struct PlannedTarget final {
