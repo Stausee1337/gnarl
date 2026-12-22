@@ -1,0 +1,3 @@
+source_set("bad") {
+  sources = ["escaped.h"]
+}

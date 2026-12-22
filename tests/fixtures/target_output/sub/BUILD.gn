@@ -1,0 +1,3 @@
+executable("subbin") {
+  sources = ["../nested/main.cc"]
+}

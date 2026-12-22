@@ -1,0 +1,3 @@
+source_set("first") {
+  sources = ["../src/foo.cc"]
+}

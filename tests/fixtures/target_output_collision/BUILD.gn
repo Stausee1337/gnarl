@@ -1,0 +1,4 @@
+source_set("first") {
+  sources = ["src/foo.cc"]
+  data_deps = ["//sub:first"]
+}

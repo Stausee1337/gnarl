@@ -1,0 +1,23 @@
+config("cfg") {
+  include_dirs = ["include"]
+  lib_dirs = ["lib"]
+}
+
+source_set("compile") {
+  sources = [
+    "src/main.cc",
+    "src/header.hh",
+    "src/other/main.cpp",
+  ]
+  include_dirs = ["target_inc"]
+  lib_dirs = ["target_lib"]
+  data_deps = ["//sub:subbin"]
+}
+
+static_library("lib") {
+  sources = ["src/main.cc"]
+}
+
+executable("app") {
+  sources = ["src/main.cc"]
+}

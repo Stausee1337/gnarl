@@ -1,0 +1,3 @@
+executable("foo") {
+  data_deps = ["//foo:child"]
+}
