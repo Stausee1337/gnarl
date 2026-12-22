@@ -185,7 +185,11 @@ std::optional<ResolvedBuildGraph> ResolvedBuildGraph::create(
     graph.m_configs.reserve(configs.size());
 
     for (const TargetNode* target : targets) {
-        TargetEntry entry{.target = target, .dependencies = {}};
+        TargetEntry entry{
+            .target = target,
+            .dependencies = {},
+            .configs = {},
+        };
         auto append_edges = [&](const auto& pointers, TargetEdgeKind kind) {
             for (const auto& pointer : pointers) {
                 DCHECK(pointer.initialized());
@@ -199,6 +203,24 @@ std::optional<ResolvedBuildGraph> ResolvedBuildGraph::create(
         append_edges(target->deps().deps, TargetEdgeKind::Deps);
         append_edges(target->deps().public_deps, TargetEdgeKind::PublicDeps);
         append_edges(target->deps().data_deps, TargetEdgeKind::DataDeps);
+        auto append_config_edges = [&](const auto& pointers, TargetConfigEdgeKind kind) {
+            for (const auto& pointer : pointers) {
+                DCHECK(pointer.initialized());
+                entry.configs.push_back({
+                    .config = pointer.ptr(),
+                    .kind = kind,
+                    .span = pointer.label().span(),
+                });
+            }
+        };
+        append_config_edges(
+            target->general().configs, TargetConfigEdgeKind::Configs);
+        append_config_edges(
+            target->dependent_configs().public_configs,
+            TargetConfigEdgeKind::PublicConfigs);
+        append_config_edges(
+            target->dependent_configs().all_dependent_configs,
+            TargetConfigEdgeKind::AllDependentConfigs);
         graph.m_targets.push_back(std::move(entry));
     }
 

@@ -1,0 +1,7 @@
+source_set("a") {
+  data_deps = [":b"]
+}
+
+executable("b") {
+  data_deps = [":a"]
+}

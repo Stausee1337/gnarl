@@ -1,0 +1,7 @@
+source_set("a") {
+  deps = [":b"]
+}
+
+source_set("b") {
+  public_deps = [":a"]
+}

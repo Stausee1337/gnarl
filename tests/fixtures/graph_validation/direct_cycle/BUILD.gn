@@ -1,0 +1,3 @@
+source_set("a") {
+  deps = [":a"]
+}

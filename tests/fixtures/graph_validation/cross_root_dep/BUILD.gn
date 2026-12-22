@@ -1,0 +1,3 @@
+source_set("dep") {
+  deps = ["//cross_root:app"]
+}

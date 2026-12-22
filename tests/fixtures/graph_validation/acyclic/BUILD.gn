@@ -1,0 +1,18 @@
+config("base") {}
+
+config("flags") {
+  configs = [":base"]
+}
+
+source_set("leaf") {
+  configs = [":flags"]
+}
+
+static_library("middle") {
+  deps = [":leaf"]
+}
+
+executable("app") {
+  deps = [":middle"]
+  data_deps = [":leaf"]
+}

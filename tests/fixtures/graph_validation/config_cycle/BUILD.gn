@@ -1,0 +1,7 @@
+config("a") {
+  configs = [":b"]
+}
+
+config("b") {
+  configs = [":a"]
+}

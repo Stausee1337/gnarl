@@ -22,9 +22,22 @@ public:
         Span span;
     };
 
+    enum class TargetConfigEdgeKind {
+        Configs,
+        PublicConfigs,
+        AllDependentConfigs,
+    };
+
+    struct TargetConfigEdge final {
+        const ConfigNode* config;
+        TargetConfigEdgeKind kind;
+        Span span;
+    };
+
     struct TargetEntry final {
         const TargetNode* target;
         std::vector<TargetEdge> dependencies;
+        std::vector<TargetConfigEdge> configs;
     };
 
     struct ConfigEdge final {

@@ -188,9 +188,6 @@ void Builder::resolve_node_tree(PathView root, Error* error) {
                 }
             }
 
-            if (error->has_error())
-                return;
-            m_graph = ResolvedBuildGraph::create(target_nodes(), config_nodes(), error);
         }
 
         while (!deferred_pointers.empty() && !error->has_error()) {
@@ -212,6 +209,10 @@ void Builder::resolve_node_tree(PathView root, Error* error) {
                 return;
         }
     }
+
+    if (error->has_error())
+        return;
+    m_graph = ResolvedBuildGraph::create(target_nodes(), config_nodes(), error);
 }
 
 }
