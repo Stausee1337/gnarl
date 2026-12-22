@@ -9,6 +9,7 @@
 #include "gnarl/scope.h"
 #include "gnarl/label_pointer.h"
 #include "gnarl/build_nodes.h"
+#include "gnarl/graph_resolution.h"
 
 namespace gnarl {
 
@@ -25,6 +26,9 @@ public:
     // these APIs or their results. Results are ordered by canonical label.
     std::vector<const TargetNode*> target_nodes() const;
     std::vector<const ConfigNode*> config_nodes() const;
+    const ResolvedBuildGraph* graph() const {
+        return m_graph ? &*m_graph : nullptr;
+    }
     const Workspace& workspace() const { return *m_workspace; }
 
 private:
@@ -64,6 +68,7 @@ private:
     std::unique_ptr<SourceFile> m_dotfile_file;
     std::unique_ptr<BaseNode> m_dotfile_body;
     Workspace* m_workspace;
+    std::optional<ResolvedBuildGraph> m_graph;
 };
 
 }

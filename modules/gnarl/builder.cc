@@ -154,6 +154,7 @@ bool Builder::resolve_target(
 void Builder::resolve_node_tree(PathView root, Error* error) {
     Workspace* workspace = Workspace::current();
     DCHECK(workspace);
+    m_graph.reset();
 
     BuildRoot* initial_root = workspace->get_or_load_build_root(root, error);
     if (error->has_error())
@@ -186,6 +187,10 @@ void Builder::resolve_node_tree(PathView root, Error* error) {
                     DCHECK(false);
                 }
             }
+
+            if (error->has_error())
+                return;
+            m_graph = ResolvedBuildGraph::create(target_nodes(), config_nodes(), error);
         }
 
         while (!deferred_pointers.empty() && !error->has_error()) {
