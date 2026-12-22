@@ -155,6 +155,7 @@ void Builder::resolve_node_tree(PathView root, Error* error) {
     Workspace* workspace = Workspace::current();
     DCHECK(workspace);
     m_graph.reset();
+    m_effective_configs.reset();
 
     BuildRoot* initial_root = workspace->get_or_load_build_root(root, error);
     if (error->has_error())
@@ -212,7 +213,18 @@ void Builder::resolve_node_tree(PathView root, Error* error) {
 
     if (error->has_error())
         return;
-    m_graph = ResolvedBuildGraph::create(target_nodes(), config_nodes(), error);
+    std::optional<ResolvedBuildGraph> graph =
+        ResolvedBuildGraph::create(target_nodes(), config_nodes(), error);
+    if (!graph)
+        return;
+
+    std::optional<EffectiveConfigPlan> effective_configs =
+        EffectiveConfigPlan::create(*graph, *workspace, error);
+    if (!effective_configs)
+        return;
+
+    m_graph = std::move(graph);
+    m_effective_configs = std::move(effective_configs);
 }
 
 }
