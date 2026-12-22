@@ -67,10 +67,6 @@ std::optional<TypedDependencyPlan> create_typed_dependency_plan(
         plan.targets.push_back(std::move(planned));
     }
 
-    std::unordered_map<std::string, const ConfigNode*> configs_by_label;
-    for (const ConfigNode* config : builder.config_nodes())
-        configs_by_label.emplace(config->identity().canonical_label, config);
-
     for (const TargetNode* target : targets) {
         if (target->type() != TargetNode::Executable)
             continue;

@@ -63,7 +63,9 @@ std::string resolved_host_path(const Path& path, const fs::path& source_root, Er
     std::error_code ec;
     fs::path resolved = fs::weakly_canonical(unresolved, ec);
     if (ec) {
-        *error = Error(span, "Could not resolve directory path '" + std::string(path.string()) + "'");
+        *error = Error(
+            span,
+            "Could not resolve directory path '" + std::string(path.string()) + "'");
         return {};
     }
     return resolved.string();

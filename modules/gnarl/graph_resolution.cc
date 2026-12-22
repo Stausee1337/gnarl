@@ -246,6 +246,10 @@ std::optional<ResolvedBuildGraph> ResolvedBuildGraph::create(
 bool ResolvedBuildGraph::validate_edges(Error* error) const {
     for (const TargetEntry& entry : m_targets) {
         for (const TargetEdge& edge : entry.dependencies) {
+            if (!supported_target_kind(edge.target->type())) {
+                *error = Error(edge.span, "Unsupported target kind");
+                return false;
+            }
             const bool link_edge = edge.kind == TargetEdgeKind::Deps
                 || edge.kind == TargetEdgeKind::PublicDeps;
             if (link_edge && !linkable_target_kind(edge.target->type())) {

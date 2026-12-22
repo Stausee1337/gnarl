@@ -1,0 +1,5 @@
+source_set("consumer") {
+  data_deps = [":shared"]
+}
+
+shared_library("shared") {}

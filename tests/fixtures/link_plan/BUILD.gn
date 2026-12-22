@@ -1,0 +1,73 @@
+config("shared") {
+  ldflags = ["shared-ld"]
+  lib_dirs = ["shared_lib"]
+  libs = ["shared"]
+}
+
+config("nested") {
+  configs = [":shared"]
+  ldflags = ["nested-ld"]
+  lib_dirs = ["nested_lib"]
+  libs = ["nested"]
+}
+
+config("private") {
+  ldflags = ["private-ld"]
+  lib_dirs = ["private_lib"]
+  libs = ["private"]
+}
+
+config("data") {
+  ldflags = ["data-config-ld"]
+  libs = ["data-config"]
+}
+
+source_set("ss") {
+  sources = ["src/ss.cc"]
+  public_configs = [":nested"]
+  ldflags = ["ss-ld"]
+  lib_dirs = ["ss_lib"]
+  libs = ["ss"]
+}
+
+static_library("b") {
+  sources = ["src/b.cc"]
+  configs = [":private"]
+  public_configs = [":shared"]
+  ldflags = ["b-ld"]
+  lib_dirs = ["b_lib"]
+  libs = ["b"]
+}
+
+static_library("a") {
+  sources = ["src/a.cc"]
+  deps = [":b"]
+  public_configs = [":nested"]
+  ldflags = ["a-ld"]
+  lib_dirs = ["a_lib"]
+  libs = ["a"]
+}
+
+executable("data_tool") {
+  sources = ["src/data.cc"]
+  public_configs = [":data"]
+  ldflags = ["data-ld"]
+  libs = ["data"]
+}
+
+executable("app_deps") {
+  sources = ["src/app.cc"]
+  deps = [":ss", ":a", ":b"]
+  data_deps = [":data_tool"]
+  ldflags = ["app-ld"]
+  lib_dirs = ["app_lib"]
+  libs = ["app"]
+}
+
+executable("app_public") {
+  sources = ["src/app.cc"]
+  public_deps = [":ss", ":a", ":b"]
+  ldflags = ["app-ld"]
+  lib_dirs = ["app_lib"]
+  libs = ["app"]
+}

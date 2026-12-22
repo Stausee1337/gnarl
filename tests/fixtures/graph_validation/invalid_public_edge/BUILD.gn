@@ -1,0 +1,5 @@
+executable("tool") {}
+
+source_set("consumer") {
+  public_deps = [":tool"]
+}
