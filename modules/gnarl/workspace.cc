@@ -109,6 +109,8 @@ BuildRoot* Workspace::get_or_load_build_root(PathView path, Span origin, Error* 
     build_root->m_file_data.scope = std::make_unique<Scope>(globals(), source_file_ref, build_root.get());
 
     build_root->m_file_data.body->evaluate(build_root->m_file_data.scope.get(), error);
+    if (error->has_error())
+        return nullptr;
 
     BuildRoot* build_root_ptr = build_root.get();
     m_build_root_cache.emplace(std::move(build_root_path), std::move(build_root));
