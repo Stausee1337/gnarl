@@ -209,8 +209,7 @@ std::optional<TargetOutputPlan> map_target_outputs(const Builder& builder, Error
 
     for (const TargetNode* target : builder.target_nodes()) {
         const Label& label = target->label();
-        if (target->identity().toolchain != NodeIdentity::kMvpToolchain
-            || !valid_target_name(label.name())) {
+        if (!valid_target_name(label.name())) {
             *error = Error(
                 target->span(), "Invalid target identity '" + label.canonical() + "'");
             return std::nullopt;

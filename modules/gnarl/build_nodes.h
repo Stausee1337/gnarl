@@ -17,13 +17,6 @@ namespace gnarl {
 class ConfigNode;
 class TargetNode;
 
-struct NodeIdentity final {
-    static constexpr std::string_view kMvpToolchain = "mvp";
-
-    Label label;
-    std::string toolchain = std::string(kMvpToolchain);
-};
-
 struct DeclaredPath final {
     Path path;
     Span span;
@@ -41,18 +34,17 @@ public:
     virtual ConfigNode* as_config_node();
     virtual TargetNode* as_target_node();
 
-    const Label& label() const { return m_identity.label; }
-    const NodeIdentity& identity() const { return m_identity; }
+    const Label& label() const { return m_label; }
     const Span& span() const { return m_span; }
 
 protected:
     DependencyNode(Label label, Span span)
-        : m_identity{.label = std::move(label)},
+        : m_label(std::move(label)),
           m_span(span)
     {}
 
 private:
-    NodeIdentity m_identity;
+    Label m_label;
     Span m_span;
 };
 

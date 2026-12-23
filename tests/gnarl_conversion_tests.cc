@@ -173,7 +173,7 @@ TEST(DeclarationNodesExposeCanonicalLabelIdentity) {
         ASSERT_EQ(target->label().name(), "shared");
         ASSERT(target->label().spelling().empty());
         ASSERT(!target->label().is_local());
-        ASSERT(target->identity().label.same_identity(target->label()));
+        ASSERT(target->label().same_identity(target->label()));
         ASSERT_EQ(target->span().start().file(), &file);
         ASSERT_EQ(target->span().start().lineno(), 1u);
 
@@ -182,7 +182,7 @@ TEST(DeclarationNodesExposeCanonicalLabelIdentity) {
         ASSERT(config != nullptr);
         ASSERT(!error.has_error());
         ASSERT_EQ(config->label().canonical(), "//normalized:flags");
-        ASSERT(config->identity().label.same_identity(config->label()));
+        ASSERT(config->label().same_identity(config->label()));
         ASSERT_EQ(config->span().start().lineno(), 2u);
 
         const gnarl::Label aliased =

@@ -59,7 +59,6 @@ TEST(BuilderTargetIdentityOrderingAndOutputMapping) {
         ASSERT_EQ(targets[3]->label().canonical(), "//sub:subbin");
         ASSERT_EQ(targets[3]->label().target_root().string(), "//sub");
         ASSERT_EQ(targets[3]->label().name(), "subbin");
-        ASSERT_EQ(targets[0]->identity().toolchain, "mvp");
         ASSERT_EQ(builder->config_nodes().size(), 1u);
         ASSERT_EQ(builder->config_nodes()[0]->label().canonical(), "//:cfg");
 
