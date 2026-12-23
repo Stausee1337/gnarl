@@ -1566,25 +1566,13 @@ const BuiltinInfo* lookup_builtin(const std::string_view& name) {
 Value FunctionCallNode::evaluate(Scope* scope, Error* error) const {
     Span call_span = get_span();
 
-    const BuiltinInfo* builtin = lookup_builtin(m_function.value());
-    if (!builtin) {
-        // FIXME: templates should take priority over builtins (as stuff like `executable` can be
-        // clobbered by templates). Importantly, there needs to be some template scope to mitigate
-        // infinite recursion
-        const Template* tmpl = scope->get_template(m_function.value());
-        if (!tmpl) {
-            *error = Error(m_function.span(), "Unknown function");
-            return Value();
-        }
+    const Template* tmpl = scope->get_template(m_function.value());
+    if (tmpl) {
         if (!m_block) {
-            *error = Error(m_block->get_span(),
-                           "Unexpected '{'",
-                           "This function call doesn't take a {} block following it, and you\n"
-                           "can't have a block that's not connected to something like an if\n"
-                           "statement or a target declaration");
-            error->append_span(m_function.span());
+            *error = Error(m_function.span(), "This template call requires a block");
             return Value();
         }
+
         Value args_value = m_args->evaluate(scope, error);
         if (error->has_error())
             return Value();
@@ -1596,7 +1584,7 @@ Value FunctionCallNode::evaluate(Scope* scope, Error* error) const {
 
         if (!args[0].typeck(Value::Kind::String, error))
             return Value();
-    
+
         Scope* base_scope = scope->base_scope(); // Use the base scope, not the template declaration scope
         if (!base_scope)
             base_scope = scope;
@@ -1607,8 +1595,14 @@ Value FunctionCallNode::evaluate(Scope* scope, Error* error) const {
         }
 
         const std::string& target_name = args[0].as_string();
+        tmpl->invoke(scope, *m_block.get(), target_name,
+                     Span(m_function.position(), m_block->end().position()), error);
+        return Value();
+    }
 
-        tmpl->invoke(scope, *m_block.get(), target_name, Span(m_function.position(), m_block->end().position()), error);
+    const BuiltinInfo* builtin = lookup_builtin(m_function.value());
+    if (!builtin) {
+        *error = Error(m_function.span(), "Unknown function");
         return Value();
     }
 

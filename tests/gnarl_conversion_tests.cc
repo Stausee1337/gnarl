@@ -1,6 +1,7 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "basic/test.h"
@@ -364,6 +365,92 @@ TEST(TemplateInvocationUsesBuildRootAndImportsCannotDeclareNodes) {
         invalid_import_body->evaluate(&invalid_import_scope, &error);
         ASSERT(error.has_error());
         ASSERT_EQ(error.message(), "Not valid from an import");
+    }
+    gnarl::Workspace::destroy(workspace);
+    return true;
+}
+
+TEST(TemplatesOverrideBuiltinTargetsAndCanCallTheBuiltins) {
+    gnarl::Workspace* workspace = gnarl::Workspace::create({
+        .source_dir = std::filesystem::current_path().string(),
+    });
+    {
+        gnarl::Workspace::Context context(workspace);
+        gnarl::SourceFile file(
+            gnarl::SourceFile::BuildRoot,
+            gnarl::Path("//template-overrides/BUILD.gn"),
+            "template(\"executable\") {\n"
+            "  executable(target_name) {\n"
+            "    sources = invoker.sources + [\"wrapper.cc\"]\n"
+            "  }\n"
+            "}\n"
+            "template(\"shared_library\") {\n"
+            "  shared_library(target_name) {\n"
+            "    sources = invoker.sources + [\"wrapper.cc\"]\n"
+            "  }\n"
+            "}\n"
+            "executable(\"app\") { sources = [\"app.cc\"] }\n"
+            "shared_library(\"lib\") { sources = [\"lib.cc\"] }\n"
+            "target(\"executable\", \"via_target\") { sources = [\"target.cc\"] }\n"
+            "source_set(\"plain\") { sources = [\"plain.cc\"] }\n");
+        gnarl::BuildRoot root(gnarl::Path("//template-overrides"), {});
+        gnarl::Scope scope(workspace->globals(), file, &root);
+        gnarl::Error error;
+
+        std::unique_ptr<gnarl::BaseNode> body = file.parse(&error);
+        ASSERT(!error.has_error());
+        body->evaluate(&scope, &error);
+        ASSERT(!error.has_error());
+
+        for (const auto& [name, type, source] : {
+                 std::tuple{"app", gnarl::TargetNode::Type::Executable, "app.cc"},
+                 std::tuple{"lib", gnarl::TargetNode::Type::SharedLibrary, "lib.cc"},
+                 std::tuple{"via_target", gnarl::TargetNode::Type::Executable, "target.cc"},
+             }) {
+            gnarl::DependencyNode* node = root.get_node(name);
+            ASSERT(node != nullptr);
+            gnarl::TargetNode* target = node->as_target_node();
+            ASSERT(target != nullptr);
+            ASSERT_EQ(target->type(), type);
+            ASSERT_EQ(target->general().sources.size(), 2u);
+            ASSERT_EQ(target->general().sources[0], source);
+            ASSERT_EQ(target->general().sources[1], "wrapper.cc");
+        }
+
+        gnarl::DependencyNode* plain_node = root.get_node("plain");
+        ASSERT(plain_node != nullptr);
+        gnarl::TargetNode* plain_target = plain_node->as_target_node();
+        ASSERT(plain_target != nullptr);
+        ASSERT_EQ(plain_target->type(), gnarl::TargetNode::Type::SourceSet);
+        ASSERT_EQ(plain_target->general().sources.size(), 1u);
+        ASSERT_EQ(plain_target->general().sources[0], "plain.cc");
+    }
+    gnarl::Workspace::destroy(workspace);
+    return true;
+}
+
+TEST(TemplateCallWithoutBlockReportsDiagnostic) {
+    gnarl::Workspace* workspace = gnarl::Workspace::create({
+        .source_dir = std::filesystem::current_path().string(),
+    });
+    {
+        gnarl::Workspace::Context context(workspace);
+        gnarl::SourceFile file(
+            gnarl::SourceFile::BuildRoot,
+            gnarl::Path("//template-no-block/BUILD.gn"),
+            "template(\"executable\") {\n"
+            "  executable(target_name) {}\n"
+            "}\n"
+            "executable(\"app\")\n");
+        gnarl::BuildRoot root(gnarl::Path("//template-no-block"), {});
+        gnarl::Scope scope(workspace->globals(), file, &root);
+        gnarl::Error error;
+
+        std::unique_ptr<gnarl::BaseNode> body = file.parse(&error);
+        ASSERT(!error.has_error());
+        body->evaluate(&scope, &error);
+        ASSERT(error.has_error());
+        ASSERT_EQ(error.message(), "This template call requires a block");
     }
     gnarl::Workspace::destroy(workspace);
     return true;
